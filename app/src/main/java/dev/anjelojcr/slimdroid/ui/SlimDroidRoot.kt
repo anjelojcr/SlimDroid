@@ -82,6 +82,7 @@ import dev.anjelojcr.slimdroid.ui.screens.AlarmRevealerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkExtractorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkIconChangerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkInstallerScreen
+import dev.anjelojcr.slimdroid.ui.screens.AppFreezerScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppOpsScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppStandbyBucketsScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppThreadingScreen
@@ -109,6 +110,7 @@ import dev.anjelojcr.slimdroid.ui.screens.OptimizerScreen
 import dev.anjelojcr.slimdroid.ui.screens.OtpCopierScreen
 import dev.anjelojcr.slimdroid.ui.screens.PerAppWidthScreen
 import dev.anjelojcr.slimdroid.ui.screens.PermissionsScreen
+import dev.anjelojcr.slimdroid.ui.screens.ProcessMonitorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ProfilesScreen
 import dev.anjelojcr.slimdroid.ui.screens.QsTilesScreen
 import dev.anjelojcr.slimdroid.ui.screens.RefreshRateScreen
@@ -310,6 +312,7 @@ fun SlimDroidRoot(
                     ToolRoute.ACTIVITY_HISTORY -> ActivityHistoryScreen()
                     ToolRoute.DATA_LIMITS -> DataLimitsScreen()
                     ToolRoute.APP_OPS -> AppOpsScreen()
+                    ToolRoute.APP_FREEZER -> AppFreezerScreen()
 
                     // APK Tools
                     ToolRoute.APK_ICON_CHANGER -> ApkIconChangerScreen()
@@ -343,6 +346,7 @@ fun SlimDroidRoot(
                     ToolRoute.PER_APP_WIDTH -> PerAppWidthScreen()
                     ToolRoute.GAME_MODE -> GameModeScreen()
                     ToolRoute.OPTIMIZER -> OptimizerScreen()
+                    ToolRoute.PROCESS_MONITOR -> ProcessMonitorScreen()
 
                     // Device
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()

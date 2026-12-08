@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Choreographer
 import android.view.Gravity
@@ -30,18 +31,27 @@ import dev.anjelojcr.slimdroid.R
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
+import dev.anjelojcr.slimdroid.tools.AppFreezerManager
 import dev.anjelojcr.slimdroid.tools.AutoForceStopManager
 import dev.anjelojcr.slimdroid.tools.BatteryAlertPrefs
+import dev.anjelojcr.slimdroid.tools.BootAutoStartPrefs
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
 import dev.anjelojcr.slimdroid.tools.LiveActivityManager
+import dev.anjelojcr.slimdroid.tools.MaintenanceManager
 import dev.anjelojcr.slimdroid.tools.PerAppWidthManager
 import dev.anjelojcr.slimdroid.tools.PermissionsManager
+import dev.anjelojcr.slimdroid.tools.ProfileManager
 import dev.anjelojcr.slimdroid.tools.RefreshRateManager
-import dev.anjelojcr.slimdroid.tools.SystemMeterMetric
+import dev.anjelojcr.slimdroid.tools.ScheduledMaintenanceManager
+import dev.anjelojcr.slimdroid.tools.ScheduledMaintenancePrefs
 import dev.anjelojcr.slimdroid.tools.SystemMeterPrefs
 import dev.anjelojcr.slimdroid.tools.SystemMeterReader
-import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 
 private const val CHANNEL_SERVICES = "slimdroid_services"
 private const val CHANNEL_ALERTS = "slimdroid_alerts"
@@ -50,10 +60,18 @@ private fun ensureChannels(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_SERVICES, "SlimDroid Background Services", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(
+                CHANNEL_SERVICES,
+                AppLocaleManager.tr(context, "Servicios en segundo plano de SlimDroid", "SlimDroid Background Services"),
+                NotificationManager.IMPORTANCE_LOW
+            )
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALERTS, "SlimDroid Battery Alerts", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(
+                CHANNEL_ALERTS,
+                AppLocaleManager.tr(context, "Alertas de batería de SlimDroid", "SlimDroid Battery Alerts"),
+                NotificationManager.IMPORTANCE_HIGH
+            )
         )
     }
 }
@@ -71,16 +89,60 @@ private fun buildServiceNotification(context: Context, title: String, text: Stri
 class ForegroundAppWatcherService : Service() {
     @Volatile
     private var running = false
+    @Volatile
+    private var screenInteractive = true
     private var lastPkg: String? = null
+    private var lastScreenOffCleanMs: Long = 0L
+    private var worker: Thread? = null
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenInteractive = false
+                    if (ScheduledMaintenancePrefs.isCleanOnScreenOff(this@ForegroundAppWatcherService)) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastScreenOffCleanMs > 180_000L) {
+                            lastScreenOffCleanMs = now
+                            thread(name = "ScreenOffClean", isDaemon = true) {
+                                MaintenanceManager.runQuickClean(this@ForegroundAppWatcherService, refreshMedia = false)
+                                ScheduledMaintenancePrefs.recordRun(this@ForegroundAppWatcherService)
+                                SlimDroidWidgetProvider.updateAll(this@ForegroundAppWatcherService)
+                            }
+                        }
+                    }
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    screenInteractive = true
+                    worker?.interrupt()
+                }
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(201, buildServiceNotification(this, "SlimDroid Auto-Actions", "Watching foreground app rules"))
+        startForeground(
+            201,
+            buildServiceNotification(
+                this,
+                AppLocaleManager.tr(this, "SlimDroid Acciones Automáticas", "SlimDroid Auto-Actions"),
+                AppLocaleManager.tr(this, "Supervisando reglas por app (pausa al apagar pantalla)", "Watching per-app rules (pauses on screen off)")
+            )
+        )
         if (!running) {
             running = true
             isRunning = true
-            thread(name = "SlimDroidWatcher") { watchLoop() }
+            val pm = getSystemService(PowerManager::class.java)
+            screenInteractive = pm?.isInteractive ?: true
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            registerReceiver(screenReceiver, filter)
+            worker = thread(name = "SlimDroidWatcher", isDaemon = true) { watchLoop() }
         }
         return START_STICKY
     }
@@ -88,6 +150,14 @@ class ForegroundAppWatcherService : Service() {
     private fun watchLoop() {
         val pkgRegex = Regex("([a-zA-Z0-9._]+)/")
         while (running) {
+            if (!screenInteractive) {
+                try {
+                    Thread.sleep(15_000L)
+                } catch (_: InterruptedException) {
+                    // Woke up on screen ON
+                }
+                continue
+            }
             runCatching {
                 if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
                     val res = CommandExecutor.execute(
@@ -101,7 +171,11 @@ class ForegroundAppWatcherService : Service() {
                     }
                 }
             }
-            runCatching { Thread.sleep(2500L) }
+            try {
+                Thread.sleep(2500L)
+            } catch (_: InterruptedException) {
+                // Re-check immediately
+            }
         }
     }
 
@@ -129,6 +203,14 @@ class ForegroundAppWatcherService : Service() {
             DeveloperOptionsManager.forceStopApp(previousPkg)
         }
 
+        // Auto-refreeze app launched via App Freezer shortcut or marked for auto-refreeze
+        if (previousPkg != null &&
+            (previousPkg in AppFreezerManager.getPendingRefreeze(this) ||
+                previousPkg in AppFreezerManager.getAutoRefreezeSet(this))
+        ) {
+            AppFreezerManager.freeze(this, previousPkg)
+        }
+
         // Auto-revoke dangerous permissions when app goes to background
         if (previousPkg != null && previousPkg in PermissionsManager.getAutoDisablePackages(this)) {
             PermissionsManager.listRuntimePermissions(this, previousPkg)
@@ -142,6 +224,9 @@ class ForegroundAppWatcherService : Service() {
     override fun onDestroy() {
         running = false
         isRunning = false
+        runCatching { unregisterReceiver(screenReceiver) }
+        worker?.interrupt()
+        worker = null
         super.onDestroy()
     }
 
@@ -154,17 +239,38 @@ class ForegroundAppWatcherService : Service() {
 class FpsOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlayView: TextView? = null
-    private val handler = Handler(Looper.getMainLooper())
+    private var layoutParams: WindowManager.LayoutParams? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var scheduler: ScheduledExecutorService? = null
+    private var pollTask: ScheduledFuture<*>? = null
+
     private var frameCount = 0
     private var windowStartNs = 0L
     @Volatile
     private var measuredFps = 60
     @Volatile
     private var measuringFrames = false
+    @Volatile
+    private var screenInteractive = true
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenInteractive = false
+                    stopFrameSampling()
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    screenInteractive = true
+                    startFrameSampling()
+                }
+            }
+        }
+    }
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (!measuringFrames) return
+            if (!measuringFrames || !screenInteractive) return
             if (windowStartNs == 0L) {
                 windowStartNs = frameTimeNanos
                 frameCount = 0
@@ -181,28 +287,62 @@ class FpsOverlayService : Service() {
         }
     }
 
-    private val updater = object : Runnable {
-        override fun run() {
-            if (!isRunning) return
-            val enabled = SystemMeterPrefs.getEnabledMetrics(this@FpsOverlayService)
-            thread(isDaemon = true) {
-                val snap = SystemMeterReader.readAll(this@FpsOverlayService, measuredFps)
-                val lines = if (enabled.isEmpty()) {
-                    listOf("SlimDroid Meter")
-                } else {
-                    enabled.map { SystemMeterReader.formatOverlayTag(it, snap) }
-                }
-                val text = lines.chunked(2).joinToString("\n") { it.joinToString(" · ") }
-                handler.post { overlayView?.text = text }
+    private fun startFrameSampling() {
+        if (measuringFrames) return
+        measuringFrames = true
+        windowStartNs = 0L
+        mainHandler.post {
+            if (measuringFrames) {
+                Choreographer.getInstance().postFrameCallback(frameCallback)
             }
-            handler.postDelayed(this, 1000L)
         }
+    }
+
+    private fun stopFrameSampling() {
+        measuringFrames = false
+        mainHandler.post {
+            runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
+        }
+    }
+
+    private fun applyStyleAndLayout(updatePosition: Boolean = false) {
+        val tv = overlayView ?: return
+        val params = layoutParams ?: return
+        val opacity = SystemMeterPrefs.getOpacity(this)
+        val alphaBg = (opacity * 255f).roundToInt().coerceIn(80, 255)
+        val textSp = SystemMeterPrefs.getTextSizeSp(this)
+        val touchThrough = SystemMeterPrefs.isTouchThrough(this)
+
+        val bg = GradientDrawable().apply {
+            setColor(Color.argb(alphaBg, 12, 18, 28))
+            cornerRadius = 24f
+            setStroke(2, Color.argb((opacity * 120f).roundToInt().coerceIn(40, 140), 56, 189, 248))
+        }
+        tv.background = bg
+        tv.textSize = textSp
+        tv.alpha = (opacity + 0.12f).coerceAtMost(1f)
+
+        params.flags = if (touchThrough) {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        if (updatePosition) {
+            params.x = SystemMeterPrefs.getPosX(this)
+            params.y = SystemMeterPrefs.getPosY(this)
+        }
+        runCatching { windowManager?.updateViewLayout(tv, params) }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_UPDATE_STYLE && overlayView != null) {
+            applyStyleAndLayout(updatePosition = intent.getBooleanExtra(EXTRA_RESET_POSITION, false))
+            return START_STICKY
+        }
+
         startForeground(
             202,
             buildServiceNotification(
@@ -217,16 +357,12 @@ class FpsOverlayService : Service() {
         }
         if (overlayView == null) {
             isRunning = true
-            val bg = GradientDrawable().apply {
-                setColor(Color.argb(210, 12, 18, 28))
-                cornerRadius = 24f
-                setStroke(2, Color.argb(90, 56, 189, 248))
-            }
+            val pm = getSystemService(PowerManager::class.java)
+            screenInteractive = pm?.isInteractive ?: true
+
             val tv = TextView(this).apply {
                 setTextColor(Color.WHITE)
-                background = bg
                 setPadding(22, 12, 22, 12)
-                textSize = 11f
                 typeface = android.graphics.Typeface.MONOSPACE
                 text = "SlimDroid Meter"
             }
@@ -244,8 +380,8 @@ class FpsOverlayService : Service() {
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                x = 24
-                y = 96
+                x = SystemMeterPrefs.getPosX(this@FpsOverlayService)
+                y = SystemMeterPrefs.getPosY(this@FpsOverlayService)
             }
             var initialX = 0
             var initialY = 0
@@ -266,34 +402,79 @@ class FpsOverlayService : Service() {
                         runCatching { windowManager?.updateViewLayout(tv, params) }
                         true
                     }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        SystemMeterPrefs.savePosition(this@FpsOverlayService, params.x, params.y)
+                        true
+                    }
                     else -> false
                 }
             }
             windowManager = getSystemService(WindowManager::class.java)
-            runCatching { windowManager?.addView(tv, params) }
             overlayView = tv
+            layoutParams = params
+            runCatching { windowManager?.addView(tv, params) }
+            applyStyleAndLayout(updatePosition = false)
 
-            measuringFrames = true
-            windowStartNs = 0L
-            Choreographer.getInstance().postFrameCallback(frameCallback)
-            handler.post(updater)
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            registerReceiver(screenReceiver, filter)
+
+            if (screenInteractive) startFrameSampling()
+
+            val exec = Executors.newSingleThreadScheduledExecutor { r ->
+                Thread(r, "SlimDroidMeterPoll").apply { isDaemon = true }
+            }
+            scheduler = exec
+            pollTask = exec.scheduleWithFixedDelay({
+                if (!isRunning || !screenInteractive) return@scheduleWithFixedDelay
+                runCatching {
+                    val enabled = SystemMeterPrefs.getEnabledMetrics(this@FpsOverlayService)
+                    val snap = SystemMeterReader.readAll(this@FpsOverlayService, measuredFps)
+                    val lines = if (enabled.isEmpty()) {
+                        listOf("SlimDroid Meter")
+                    } else {
+                        enabled.map { SystemMeterReader.formatOverlayTag(it, snap) }
+                    }
+                    val text = lines.chunked(2).joinToString("\n") { it.joinToString(" · ") }
+                    mainHandler.post { overlayView?.text = text }
+                }
+            }, 0L, 1000L, TimeUnit.MILLISECONDS)
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
-        measuringFrames = false
-        runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
-        handler.removeCallbacks(updater)
+        isRunning = false
+        stopFrameSampling()
+        pollTask?.cancel(true)
+        scheduler?.shutdownNow()
+        scheduler = null
+        pollTask = null
+        runCatching { unregisterReceiver(screenReceiver) }
         overlayView?.let { runCatching { windowManager?.removeView(it) } }
         overlayView = null
-        isRunning = false
+        layoutParams = null
         super.onDestroy()
     }
 
     companion object {
+        const val ACTION_UPDATE_STYLE = "dev.anjelojcr.slimdroid.action.UPDATE_METER_STYLE"
+        const val EXTRA_RESET_POSITION = "reset_position"
+
         @Volatile
         var isRunning: Boolean = false
+
+        fun notifyStyleChanged(context: Context, resetPosition: Boolean = false) {
+            if (!isRunning) return
+            val i = Intent(context, FpsOverlayService::class.java).apply {
+                action = ACTION_UPDATE_STYLE
+                putExtra(EXTRA_RESET_POSITION, resetPosition)
+            }
+            runCatching { context.startService(i) }
+        }
     }
 }
 
@@ -312,10 +493,16 @@ class BatteryAlertService : Service() {
             val low = BatteryAlertPrefs.getLowThreshold(context)
             if (charging && pct >= high && lastAlertLevel != pct) {
                 lastAlertLevel = pct
-                notifyAlert("Battery reached $pct%", "Unplug charger to protect battery health.")
+                notifyAlert(
+                    AppLocaleManager.tr(context, "Batería al $pct%", "Battery reached $pct%"),
+                    AppLocaleManager.tr(context, "Desconecta el cargador para cuidar la salud de la batería.", "Unplug charger to protect battery health.")
+                )
             } else if (!charging && pct <= low && lastAlertLevel != pct) {
                 lastAlertLevel = pct
-                notifyAlert("Battery low ($pct%)", "Connect charger soon.")
+                notifyAlert(
+                    AppLocaleManager.tr(context, "Batería baja ($pct%)", "Battery low ($pct%)"),
+                    AppLocaleManager.tr(context, "Conecta el cargador pronto.", "Connect charger soon.")
+                )
             }
         }
     }
@@ -335,7 +522,14 @@ class BatteryAlertService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(203, buildServiceNotification(this, "SlimDroid Battery Alert", "Monitoring charge thresholds"))
+        startForeground(
+            203,
+            buildServiceNotification(
+                this,
+                AppLocaleManager.tr(this, "SlimDroid Alertas de Batería", "SlimDroid Battery Alert"),
+                AppLocaleManager.tr(this, "Supervisando límites de carga", "Monitoring charge thresholds")
+            )
+        )
         isRunning = true
         registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         return START_STICKY
@@ -457,12 +651,36 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            if (BatteryAlertPrefs.isEnabled(context)) {
-                val svc = Intent(context, BatteryAlertService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(svc)
-                } else {
-                    context.startService(svc)
+            fun startFg(cls: Class<out Service>) {
+                val svc = Intent(context, cls)
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(svc)
+                    } else {
+                        context.startService(svc)
+                    }
+                }
+            }
+
+            if (BatteryAlertPrefs.isEnabled(context)) startFg(BatteryAlertService::class.java)
+            if (BootAutoStartPrefs.isAutoStartWatcher(context)) startFg(ForegroundAppWatcherService::class.java)
+            if (BootAutoStartPrefs.isAutoStartOverlay(context) && Settings.canDrawOverlays(context)) {
+                startFg(FpsOverlayService::class.java)
+            }
+            ScheduledMaintenanceManager.syncAlarm(context)
+            SlimDroidWidgetProvider.updateAll(context)
+
+            val bootProfileId = BootAutoStartPrefs.getBootProfileId(context)
+            if (bootProfileId != null) {
+                val pending = goAsync()
+                thread(name = "BootProfileApply", isDaemon = true) {
+                    try {
+                        CommandExecutor.init(context)
+                        val profile = ProfileManager.getAll(context).find { it.id == bootProfileId }
+                        if (profile != null) ProfileManager.apply(context, profile)
+                    } finally {
+                        pending.finish()
+                    }
                 }
             }
         }

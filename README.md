@@ -6,27 +6,28 @@
 
 > **Idioma / Language:** **🇪🇸 Español** | [🇬🇧 English](README.en.md)
 
-Completa **Caja de Herramientas del Sistema Android** (45+ utilidades) con diseño **Material 3 Expressive**, íconos reales de aplicaciones, gráficos interactivos y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
+Completa **Caja de Herramientas del Sistema Android** (50+ utilidades) con diseño **Material 3 Expressive**, íconos reales de aplicaciones, widget de escritorio, gráficos interactivos y motor unificado con ejecución por lotes **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
 
 [![Último Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Descargar%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-blue.svg)](LICENSE)
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`SlimDroid-v3.1.2-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`SlimDroid-v3.2.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Si ya tienes `v2.0.1`+ instalada, puedes actualizar directo desde el botón de actualizar dentro de la app).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
-## Funcionalidades Completas (45+ Herramientas)
+## Funcionalidades Completas (50+ Herramientas)
 
 ### Pestañas Principales (Dock flotante Material 3 deslizable)
 - **Inicio**: Telemetría en vivo (RAM libre, Batería %/°C, Hz y DPI), cuadrícula de controles rápidos (Cafeína, AOD, Juegos, RAM, SystemUI, Rotación), escalas de animación con **probador interactivo en vivo** y ajuste de ancho DPI.
-- **Mantenimiento**: **Limpieza rápida** en 1 toque, interruptor **Actualizar también la biblioteca multimedia**, **Borrar caché de todas las apps**, **Cerrar apps en segundo plano**, **Lista de exclusiones** directa y **Limpiador de WhatsApp**.
-- **Medidor del sistema**: Superposición flotante arrastrable en tiempo real con **Mostrar superposición** y 8 métricas independientes: **FPS** (`Choreographer`), **Frecuencia de CPU**, **Temperatura de CPU**, **Frecuencia de GPU** (Adreno/Mali), **Uso de RAM**, **Nivel de batería**, **Temperatura de batería** y **Corriente de batería**.
-- **Desarrollador**: Organizado en *Opciones para desarrolladores* (**Depuración USB**, **Depuración inalámbrica**, **Sensores desactivados**), *Apps* (**No mantener actividades**, **Limitar procesos en segundo plano**) y *Entrada y dibujo* (**Mostrar toques**, **Ubicación del puntero**, **Mostrar límites de diseño**, **Perfil de renderización de GPU**, **Forzar diseño RTL**) + extras.
-- **Herramientas**: 8 categorías con íconos codificados por color, buscador instantáneo, filtros y **Debloater UAD-ng a pantalla completa** (con filtros por riesgo, estado y grupo, eliminación individual/por lotes incluso de apps ya desactivadas, restauración, respaldo de APK y scripts ADB).
+- **Mantenimiento**: **Limpieza rápida** en 1 toque, **Mantenimiento programado** (diario o al apagar la pantalla), **Actualizar también la biblioteca multimedia**, **Borrar caché de todas las apps**, **Cerrar apps en segundo plano**, **Lista de exclusiones** y **Limpiador de WhatsApp**.
+- **Medidor del sistema**: Superposición flotante personalizable (posición guardada, opacidad, tamaño de texto, modo **tocar a través** para juegos y pausa automática con pantalla apagada) con 8 métricas en vivo: **FPS**, **Frecuencia/Temp CPU**, **Frecuencia GPU**, **RAM** y **Batería (%/°C/mA)**.
+- **Desarrollador**: *Opciones para desarrolladores* (**Depuración USB**, **Depuración inalámbrica**, **Sensores desactivados**), *Apps* (**No mantener actividades**, **Limitar procesos en segundo plano**) y *Entrada y dibujo* (**Mostrar toques**, **Ubicación del puntero**, **Límites de diseño**, **Perfil GPU**, **RTL**).
+- **Herramientas**: 8 categorías con íconos codificados por color, buscador instantáneo, **Debloater UAD-ng a pantalla completa** (filtros por riesgo/estado/grupo y **Presets JSON importables/exportables**), **Congelador de apps (IceBox/Hail)** con accesos directos que recongelan al salir y **Monitor de procesos CPU/RAM en vivo**.
 - **Batería**: Salud y diagnóstico, alertas de carga baja/máxima, perfiles Doze/Ahorro, lista blanca de Doze y revelador de alarmas.
-- **Shell**: Terminal privilegiado interactivo, Perfiles del sistema + servicio en primer plano, y Centro de notificaciones.
+- **Shell**: Terminal privilegiado con **historial reciente de comandos**, Perfiles del sistema + servicio inteligente con pausa en reposo, y Centro de notificaciones.
+- **Extra**: **Widget de escritorio** (RAM libre, Batería y Limpieza rápida en 1 toque), **10 íconos individuales para Mosaicos de Ajustes Rápidos**, **Arranque automático al reiniciar** y **Selector visual de apps** en Hz/DPI por app.
 
 ### Categorías en Herramientas
 1. **Aplicaciones (9)**:

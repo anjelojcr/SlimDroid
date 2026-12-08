@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -58,6 +59,8 @@ import dev.anjelojcr.slimdroid.tools.RefreshRateManager
 import dev.anjelojcr.slimdroid.tools.StatusBarIconsManager
 import dev.anjelojcr.slimdroid.tools.SystemColorsManager
 import dev.anjelojcr.slimdroid.tools.SystemDarkMode
+import dev.anjelojcr.slimdroid.ui.components.AppIconView
+import dev.anjelojcr.slimdroid.ui.components.AppPickerDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +78,7 @@ fun RefreshRateScreen() {
     var perAppRules by remember { mutableStateOf(RefreshRateManager.getPerAppRules(context)) }
     var pkgInput by remember { mutableStateOf("") }
     var selectedRuleHz by remember { mutableFloatStateOf(supported.maxOrNull() ?: 60f) }
+    var showAppPicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -147,13 +151,23 @@ fun RefreshRateScreen() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = pkgInput,
-                        onValueChange = { pkgInput = it },
-                        label = { Text(tr("Nombre del paquete (ej. com.google.android.youtube)", "Package name (e.g. com.google.android.youtube)")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = pkgInput,
+                            onValueChange = { pkgInput = it },
+                            label = { Text(tr("Paquete de app", "App package"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            onClick = { showAppPicker = true }
+                        ) {
+                            Icon(Icons.Filled.Apps, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("Elegir", "Pick"), maxLines = 1, softWrap = false)
+                        }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         supported.forEach { hz ->
                             FilterChip(
@@ -180,8 +194,9 @@ fun RefreshRateScreen() {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    AppIconView(packageName = pkg, size = 34.dp)
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(pkg, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${hz.toInt()} Hz", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -194,6 +209,17 @@ fun RefreshRateScreen() {
             }
         }
     }
+
+    if (showAppPicker) {
+        AppPickerDialog(
+            title = tr("Elegir app para Hz", "Pick App for Hz"),
+            onDismiss = { showAppPicker = false },
+            onPick = { app ->
+                pkgInput = app.packageName
+                showAppPicker = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -202,6 +228,7 @@ fun PerAppWidthScreen() {
     var rules by remember { mutableStateOf(PerAppWidthManager.getRules(context)) }
     var pkg by remember { mutableStateOf("") }
     var widthStr by remember { mutableStateOf("450") }
+    var showAppPicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -220,13 +247,23 @@ fun PerAppWidthScreen() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = pkg,
-                        onValueChange = { pkg = it },
-                        label = { Text(tr("Nombre del paquete", "Package name")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = pkg,
+                            onValueChange = { pkg = it },
+                            label = { Text(tr("Paquete de app", "App package"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            onClick = { showAppPicker = true }
+                        ) {
+                            Icon(Icons.Filled.Apps, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("Elegir", "Pick"), maxLines = 1, softWrap = false)
+                        }
+                    }
                     OutlinedTextField(
                         value = widthStr,
                         onValueChange = { widthStr = it.filter { c -> c.isDigit() }.take(4) },
@@ -251,8 +288,9 @@ fun PerAppWidthScreen() {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    AppIconView(packageName = p, size = 34.dp)
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(p, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${dpVal} dp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -264,6 +302,17 @@ fun PerAppWidthScreen() {
                 }
             }
         }
+    }
+
+    if (showAppPicker) {
+        AppPickerDialog(
+            title = tr("Elegir app para DPI", "Pick App for DPI"),
+            onDismiss = { showAppPicker = false },
+            onPick = { app ->
+                pkg = app.packageName
+                showAppPicker = false
+            }
+        )
     }
 }
 

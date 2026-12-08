@@ -195,4 +195,8 @@
     <string name="tile_width">Ancho de pantalla</string>
     <string name="tile_profile">Perfil del sistema</string>
     <string name="tile_terminal">Shell rápido</string>
+
+    <!-- Widget de escritorio -->
+    <string name="widget_description">Muestra RAM libre, batería y botón de Limpieza rápida en un toque.</string>
+    <string name="widget_quick_clean">Limpieza rápida</string>
 </resources>

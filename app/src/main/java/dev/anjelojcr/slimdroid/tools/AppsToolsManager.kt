@@ -30,11 +30,31 @@ data class InstalledAppSummary(
 }
 
 object ApkExtractorManager {
+    private const val CACHE_TTL_MS = 60_000L
+
+    @Volatile
+    private var cachedApps: List<InstalledAppSummary>? = null
+
+    @Volatile
+    private var cachedAtMs: Long = 0L
+
+    fun invalidateCache() {
+        cachedApps = null
+        cachedAtMs = 0L
+    }
+
     @Suppress("DEPRECATION")
-    fun listInstalledApps(context: Context): List<InstalledAppSummary> {
+    fun listInstalledApps(context: Context, forceRefresh: Boolean = false): List<InstalledAppSummary> {
+        val now = System.currentTimeMillis()
+        if (!forceRefresh) {
+            val snap = cachedApps
+            if (snap != null && (now - cachedAtMs) < CACHE_TTL_MS) {
+                return snap
+            }
+        }
         val pm = context.packageManager
         val packages = runCatching { pm.getInstalledPackages(0) }.getOrDefault(emptyList())
-        return packages.mapNotNull { pkg ->
+        val loaded = packages.mapNotNull { pkg ->
             val app = pkg.applicationInfo ?: return@mapNotNull null
             val files = mutableListOf<File>()
             app.publicSourceDir?.let { File(it) }?.takeIf { it.exists() }?.let { files.add(it) }
@@ -53,6 +73,9 @@ object ApkExtractorManager {
                 totalBytes = total
             )
         }.sortedBy { it.label.lowercase(Locale.ROOT) }
+        cachedApps = loaded
+        cachedAtMs = System.currentTimeMillis()
+        return loaded
     }
 
     fun extract(app: InstalledAppSummary, asZipBundle: Boolean): String? {
@@ -154,6 +177,7 @@ object ShellApkInstaller {
 
             val commitRes = CommandExecutor.execute(arrayOf("pm", "install-commit", sessionId))
             val ok = commitRes.isSuccess && commitRes.output.contains("Success", ignoreCase = true)
+            if (ok) ApkExtractorManager.invalidateCache()
             return InstallOutcome(ok, commitRes.output.ifBlank { if (ok) "Installed successfully" else "Install failed" })
         } finally {
             stageDir.deleteRecursively()
@@ -283,24 +307,34 @@ object AutoForceStopManager {
     }
 
     fun forceStopTargets(context: Context): Int {
+        val targets = getTargets(context).toList()
+        if (targets.isEmpty() || !CommandExecutor.hasPrivilegedAccess(probeRoot = false)) return 0
         var stopped = 0
-        getTargets(context).forEach { pkg ->
-            if (DeveloperOptionsManager.forceStopApp(pkg)) stopped++
+        targets.chunked(30).forEach { chunk ->
+            val res = CommandExecutor.executeBatch(chunk.map { arrayOf("am", "force-stop", it) })
+            if (res.isSuccess) stopped += chunk.size
         }
         return stopped
     }
 
     fun closeNonExcludedUserApps(context: Context): Int {
+        if (!CommandExecutor.hasPrivilegedAccess(probeRoot = false)) return 0
         val protectedPkgs = PackageArchiveHelper.getUnsafeToKillPackages(context)
         val excluded = getExclusions(context)
         val pm = context.packageManager
         val apps = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
-        var count = 0
-        for (app in apps) {
+        val targets = apps.mapNotNull { app ->
             val isSys = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             if (!isSys && app.packageName !in protectedPkgs && app.packageName !in excluded) {
-                if (DeveloperOptionsManager.forceStopApp(app.packageName)) count++
+                app.packageName
+            } else {
+                null
             }
+        }
+        var count = 0
+        targets.chunked(30).forEach { chunk ->
+            val res = CommandExecutor.executeBatch(chunk.map { arrayOf("am", "force-stop", it) })
+            if (res.isSuccess) count += chunk.size
         }
         return count
     }

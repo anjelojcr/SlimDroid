@@ -36,6 +36,11 @@ enum class SystemMeterMetric(
 object SystemMeterPrefs {
     private const val PREFS_NAME = "system_meter_prefs"
     private const val KEY_PREFIX = "metric_"
+    private const val KEY_POS_X = "overlay_pos_x"
+    private const val KEY_POS_Y = "overlay_pos_y"
+    private const val KEY_OPACITY = "overlay_opacity"
+    private const val KEY_TEXT_SIZE = "overlay_text_size"
+    private const val KEY_TOUCH_THROUGH = "overlay_touch_through"
 
     val versionFlow = MutableStateFlow(0)
 
@@ -54,6 +59,60 @@ object SystemMeterPrefs {
 
     fun getEnabledMetrics(context: Context): List<SystemMeterMetric> =
         SystemMeterMetric.entries.filter { isEnabled(context, it) }
+
+    fun getPosX(context: Context): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_POS_X, 24)
+
+    fun getPosY(context: Context): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_POS_Y, 96)
+
+    fun savePosition(context: Context, x: Int, y: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_POS_X, x)
+            .putInt(KEY_POS_Y, y)
+            .apply()
+    }
+
+    fun resetPosition(context: Context) = savePosition(context, 24, 96)
+
+    fun getOpacity(context: Context): Float =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_OPACITY, 0.84f)
+            .coerceIn(0.35f, 1.0f)
+
+    fun setOpacity(context: Context, opacity: Float) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_OPACITY, opacity.coerceIn(0.35f, 1.0f))
+            .apply()
+        versionFlow.value = versionFlow.value + 1
+    }
+
+    fun getTextSizeSp(context: Context): Float =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_TEXT_SIZE, 11f)
+            .coerceIn(9f, 16f)
+
+    fun setTextSizeSp(context: Context, sp: Float) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_TEXT_SIZE, sp.coerceIn(9f, 16f))
+            .apply()
+        versionFlow.value = versionFlow.value + 1
+    }
+
+    fun isTouchThrough(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_TOUCH_THROUGH, false)
+
+    fun setTouchThrough(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_TOUCH_THROUGH, enabled)
+            .apply()
+        versionFlow.value = versionFlow.value + 1
+    }
 }
 
 data class FullMeterSnapshot(

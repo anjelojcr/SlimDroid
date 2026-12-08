@@ -156,6 +156,7 @@ object DebloatManager {
         val done = runPackageCommand(arrayOf("pm", "disable-user", "--user", USER, app.packageName))
         if (done) {
             DebloatStore(context).record(app.packageName, app.label, removed = false)
+            dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
         }
         return done
     }
@@ -168,6 +169,7 @@ object DebloatManager {
         }
         if (done) {
             DebloatStore(context).record(app.packageName, app.label, removed = true)
+            dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
         }
         return done
     }
@@ -176,6 +178,7 @@ object DebloatManager {
         val done = restorePackage(app.packageName, wasRemoved = app.state == DebloatState.REMOVED)
         if (done) {
             DebloatStore(context).forget(app.packageName)
+            dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
         }
         return done
     }
@@ -189,6 +192,7 @@ object DebloatManager {
                 restored++
             }
         }
+        if (restored > 0) dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
         return restored
     }
 

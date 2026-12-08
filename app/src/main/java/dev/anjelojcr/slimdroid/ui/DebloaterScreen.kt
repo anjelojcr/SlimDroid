@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,9 +94,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import dev.anjelojcr.slimdroid.R
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.DebloatFilterEngine
 import dev.anjelojcr.slimdroid.core.DebloatManager
 import dev.anjelojcr.slimdroid.core.DebloatRemoteList
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.data.AdbCommandMode
 import dev.anjelojcr.slimdroid.data.BackendStatus
 import dev.anjelojcr.slimdroid.data.DebloatAppInfo
@@ -106,6 +110,8 @@ import dev.anjelojcr.slimdroid.data.DebloatState
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.RootEngine
 import dev.anjelojcr.slimdroid.shell.SetupHelper
+import dev.anjelojcr.slimdroid.tools.DebloatPreset
+import dev.anjelojcr.slimdroid.tools.DebloatPresetManager
 import dev.anjelojcr.slimdroid.ui.components.AdbScriptDialog
 import dev.anjelojcr.slimdroid.ui.components.SetupDialog
 import dev.anjelojcr.slimdroid.ui.components.StatusPill
@@ -138,6 +144,56 @@ fun DebloaterScreen(
     var showRestoreAllConfirm by remember { mutableStateOf(false) }
     var showSetupDialog by remember { mutableStateOf(false) }
     var adbDialogTarget by remember { mutableStateOf<Pair<List<String>, AdbCommandMode>?>(null) }
+    var pendingImportPreset by remember { mutableStateOf<DebloatPreset?>(null) }
+
+    val exportPresetLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = DebloatPresetManager.exportCurrentPresetJson(
+                            context,
+                            "SlimDroid-${android.os.Build.MODEL}"
+                        )
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        true
+                    }.getOrDefault(false)
+                }
+                Toast.makeText(
+                    context,
+                    if (ok) AppLocaleManager.tr(context, "Preset de Debloater exportado", "Debloater preset exported")
+                    else AppLocaleManager.tr(context, "Error al exportar preset", "Export failed"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val importPresetLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val parsed = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                        DebloatPresetManager.parsePreset(raw)
+                    }.getOrNull()
+                }
+                if (parsed != null) {
+                    pendingImportPreset = parsed
+                } else {
+                    Toast.makeText(
+                        context,
+                        AppLocaleManager.tr(context, "Archivo de preset inválido o vacío", "Invalid or empty preset file"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
 
     var selectedBackend by remember { mutableStateOf(CommandExecutor.getBackend()) }
     var backendStatus by remember { mutableStateOf(CommandExecutor.resolveStatus(checkRoot = false)) }
@@ -412,6 +468,30 @@ fun DebloaterScreen(
                         },
                         onDismiss = { listCardDismissed = true }
                     )
+                }
+            }
+
+            item(key = "preset_bar") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        enabled = !isBusy && changedCount > 0,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = { exportPresetLauncher.launch("SlimDroid-debloat-preset.json") }
+                    ) {
+                        Text(tr("Exportar preset", "Export Preset"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        enabled = !isBusy,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = { importPresetLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                    ) {
+                        Text(tr("Importar preset", "Import Preset"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
 
@@ -697,6 +777,58 @@ fun DebloaterScreen(
                 Toast.makeText(context, R.string.toast_copied_clipboard, Toast.LENGTH_SHORT).show()
             },
             onDismiss = { adbDialogTarget = null }
+        )
+    }
+
+    // Confirm Import & Apply Debloat Preset dialog
+    pendingImportPreset?.let { preset ->
+        AlertDialog(
+            onDismissRequest = { pendingImportPreset = null },
+            title = { Text(tr("Aplicar preset: ${preset.name}", "Apply Preset: ${preset.name}")) },
+            text = {
+                Text(
+                    tr(
+                        "Este preset eliminará ${preset.removePackages.size} paquete(s) y desactivará ${preset.disablePackages.size} paquete(s). Los paquetes críticos protegidos del sistema se omitirán automáticamente.",
+                        "This preset will remove ${preset.removePackages.size} package(s) and disable ${preset.disablePackages.size} package(s). Protected system packages are skipped automatically."
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBusy,
+                    onClick = {
+                        val target = preset
+                        pendingImportPreset = null
+                        if (!hasPrivilege) {
+                            Toast.makeText(context, R.string.toast_requires_privilege, Toast.LENGTH_LONG).show()
+                            adbDialogTarget = (target.removePackages + target.disablePackages) to AdbCommandMode.REMOVE
+                        } else {
+                            scope.launch {
+                                isBusy = true
+                                val summary = withContext(Dispatchers.IO) {
+                                    DebloatPresetManager.applyPreset(context, target)
+                                }
+                                reloadAll(probeRoot = false)
+                                isBusy = false
+                                Toast.makeText(
+                                    context,
+                                    AppLocaleManager.tr(
+                                        context,
+                                        "Preset aplicado: ${summary.appliedCount}/${summary.totalRequested} (protegidos omitidos: ${summary.skippedProtected})",
+                                        "Preset applied: ${summary.appliedCount}/${summary.totalRequested} (protected skipped: ${summary.skippedProtected})"
+                                    ),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                ) { Text(tr("Aplicar preset", "Apply Preset")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImportPreset = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
         )
     }
 }

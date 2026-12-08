@@ -100,4 +100,20 @@ object CommandExecutor {
             }
         }
     }
+
+    internal fun buildBatchScript(commands: List<Array<String>>): String {
+        return commands
+            .filter { it.isNotEmpty() }
+            .joinToString("\n") { cmd -> cmd.joinToString(" ") { RootEngine.shellQuote(it) } }
+    }
+
+    /**
+     * Executes multiple shell commands inside a single privileged `sh -c` invocation,
+     * dramatically cutting process spawn overhead and preventing repeated Magisk/KSU prompts.
+     */
+    fun executeBatch(commands: List<Array<String>>): ShellResult {
+        val script = buildBatchScript(commands)
+        if (script.isBlank()) return ShellResult(0, "")
+        return execute(arrayOf("sh", "-c", script))
+    }
 }

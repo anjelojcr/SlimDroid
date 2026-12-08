@@ -32,12 +32,14 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PermMedia
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,12 +49,15 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,10 +73,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.service.FpsOverlayService
+import dev.anjelojcr.slimdroid.service.SlimDroidWidgetProvider
 import dev.anjelojcr.slimdroid.tools.ApkExtractorManager
 import dev.anjelojcr.slimdroid.tools.AppThreadingManager
 import dev.anjelojcr.slimdroid.tools.AutoForceStopManager
@@ -83,6 +90,7 @@ import dev.anjelojcr.slimdroid.tools.InstalledAppSummary
 import dev.anjelojcr.slimdroid.tools.MaintenanceManager
 import dev.anjelojcr.slimdroid.tools.QuickCleanResult
 import dev.anjelojcr.slimdroid.tools.RunningProc
+import dev.anjelojcr.slimdroid.tools.ScheduledMaintenancePrefs
 import dev.anjelojcr.slimdroid.tools.SystemMeterMetric
 import dev.anjelojcr.slimdroid.tools.SystemMeterPrefs
 import dev.anjelojcr.slimdroid.tools.SystemMeterReader
@@ -97,6 +105,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+import kotlin.math.roundToInt
 
 @Composable
 fun DeveloperScreen() {
@@ -272,6 +283,9 @@ fun OptimizerScreen() {
     var metricStates by remember {
         mutableStateOf(SystemMeterMetric.entries.associateWith { SystemMeterPrefs.isEnabled(context, it) })
     }
+    var overlayOpacity by remember { mutableFloatStateOf(SystemMeterPrefs.getOpacity(context)) }
+    var overlayTextSp by remember { mutableFloatStateOf(SystemMeterPrefs.getTextSizeSp(context)) }
+    var touchThrough by remember { mutableStateOf(SystemMeterPrefs.isTouchThrough(context)) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -355,7 +369,7 @@ fun OptimizerScreen() {
 
                     // Live overlay preview box
                     Surface(
-                        color = Color(0xFF0C121C),
+                        color = Color(0xFF0C121C).copy(alpha = overlayOpacity),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -370,8 +384,105 @@ fun OptimizerScreen() {
                             text = previewLines,
                             color = Color.White,
                             fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = overlayTextSp.sp,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Overlay Style & Position Customization Card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        ) {
+                            Icon(Icons.Filled.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Text(
+                                tr("Personalizar superposición", "Customize Overlay"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            onClick = {
+                                SystemMeterPrefs.resetPosition(context)
+                                FpsOverlayService.notifyStyleChanged(context, resetPosition = true)
+                                Toast.makeText(
+                                    context,
+                                    AppLocaleManager.tr(context, "Posición restablecida", "Overlay position reset"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        ) { Text(tr("Centrar", "Reset Pos"), maxLines = 1, softWrap = false) }
+                    }
+
+                    Text(
+                        tr("Opacidad: ${(overlayOpacity * 100).roundToInt()}%", "Opacity: ${(overlayOpacity * 100).roundToInt()}%"),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Slider(
+                        value = overlayOpacity,
+                        onValueChange = { v ->
+                            overlayOpacity = v
+                            SystemMeterPrefs.setOpacity(context, v)
+                            FpsOverlayService.notifyStyleChanged(context)
+                        },
+                        valueRange = 0.35f..1.0f
+                    )
+
+                    Text(
+                        tr("Tamaño de texto: ${overlayTextSp.roundToInt()} sp", "Text Size: ${overlayTextSp.roundToInt()} sp"),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Slider(
+                        value = overlayTextSp,
+                        onValueChange = { v ->
+                            overlayTextSp = v
+                            SystemMeterPrefs.setTextSizeSp(context, v)
+                            FpsOverlayService.notifyStyleChanged(context)
+                        },
+                        valueRange = 9f..16f
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                tr("Tocar a través (modo juego)", "Click-Through (Game Mode)"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                tr("Bloquea el arrastre para que los toques pasen al juego", "Disables dragging so taps pass straight to games"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = touchThrough,
+                            onCheckedChange = { v ->
+                                touchThrough = v
+                                SystemMeterPrefs.setTouchThrough(context, v)
+                                FpsOverlayService.notifyStyleChanged(context)
+                            }
                         )
                     }
                 }
@@ -449,6 +560,7 @@ fun OptimizerScreen() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MaintenanceScreen(
     onOpenExclusions: () -> Unit,
@@ -462,6 +574,11 @@ fun MaintenanceScreen(
     var exclusionCount by remember { mutableIntStateOf(AutoForceStopManager.getExclusions(context).size) }
     var busy by remember { mutableStateOf(false) }
     var lastResult by remember { mutableStateOf<QuickCleanResult?>(null) }
+
+    var dailyScheduleOn by remember { mutableStateOf(ScheduledMaintenancePrefs.isDailyEnabled(context)) }
+    var scheduleHour by remember { mutableIntStateOf(ScheduledMaintenancePrefs.getHour(context)) }
+    var cleanScreenOff by remember { mutableStateOf(ScheduledMaintenancePrefs.isCleanOnScreenOff(context)) }
+    val lastAutoRunMs = remember { ScheduledMaintenancePrefs.getLastRunMs(context) }
 
     LaunchedEffect(Unit) {
         metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
@@ -521,7 +638,9 @@ fun MaintenanceScreen(
                             scope.launch {
                                 busy = true
                                 val res = withContext(Dispatchers.IO) {
-                                    MaintenanceManager.runQuickClean(context, refreshMedia)
+                                    val r = MaintenanceManager.runQuickClean(context, refreshMedia)
+                                    SlimDroidWidgetProvider.updateAll(context)
+                                    r
                                 }
                                 metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
                                 lastResult = res
@@ -661,6 +780,90 @@ fun MaintenanceScreen(
                 enabled = true,
                 onClick = onOpenWhatsAppCleaner
             )
+        }
+
+        // Scheduled Maintenance Card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ToolIconBadge(icon = Icons.Filled.Schedule, accent = CategoryAccents.SystemUi, size = 36.dp, iconSize = 18.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Mantenimiento programado", "Scheduled Maintenance"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                tr("Automatiza la limpieza diaria o al apagar la pantalla", "Automate daily cleanup or run on screen off"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(tr("Limpieza diaria automática", "Daily Automatic Quick Clean"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                tr("Programada cada día a las ${String.format("%02d:00", scheduleHour)}", "Scheduled daily around ${String.format("%02d:00", scheduleHour)}"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = dailyScheduleOn,
+                            onCheckedChange = { v ->
+                                dailyScheduleOn = v
+                                ScheduledMaintenancePrefs.setDailyEnabled(context, v)
+                            }
+                        )
+                    }
+
+                    if (dailyScheduleOn) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(2, 3, 4, 6, 14, 23).forEach { hr ->
+                                FilterChip(
+                                    selected = scheduleHour == hr,
+                                    onClick = {
+                                        scheduleHour = hr
+                                        ScheduledMaintenancePrefs.setTime(context, hr, 0)
+                                    },
+                                    label = { Text(String.format("%02d:00", hr), maxLines = 1, softWrap = false) }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(tr("Limpiar al apagar pantalla", "Clean on Screen Off"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                tr("Ejecuta limpieza ligera cuando el Monitor en primer plano está activo", "Runs lightweight cleanup while Auto-Actions Watcher is running"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = cleanScreenOff,
+                            onCheckedChange = { v ->
+                                cleanScreenOff = v
+                                ScheduledMaintenancePrefs.setCleanOnScreenOff(context, v)
+                            }
+                        )
+                    }
+
+                    if (lastAutoRunMs > 0L) {
+                        Text(
+                            text = tr(
+                                "Última ejecución automática: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(lastAutoRunMs))}",
+                                "Last scheduled run: ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(lastAutoRunMs))}"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
         }
     }
 }

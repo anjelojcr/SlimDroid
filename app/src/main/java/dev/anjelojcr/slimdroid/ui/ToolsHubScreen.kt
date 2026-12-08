@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.AppShortcut
@@ -173,6 +174,11 @@ enum class ToolRoute(
         "Allow, ignore or deny hidden AppOps permissions", "Permite, ignora o niega operaciones internas AppOps",
         ToolCategory.APPS, Icons.Filled.Build
     ),
+    APP_FREEZER(
+        "App Freezer", "Congelador de apps",
+        "Freeze heavy apps & pin auto-refreeze shortcuts", "Congela apps pesadas y crea accesos que recongelan al salir",
+        ToolCategory.APPS, Icons.Filled.AcUnit
+    ),
 
     // 2. Herramientas de APK (3)
     APK_ICON_CHANGER(
@@ -305,6 +311,11 @@ enum class ToolRoute(
         "System Meter & RAM", "Monitor de sistema y RAM",
         "Live CPU/RAM/thermal meter & floating overlay", "Monitor en vivo CPU/RAM/temperatura y overlay flotante",
         ToolCategory.DISPLAY_PERF, Icons.Filled.Memory
+    ),
+    PROCESS_MONITOR(
+        "Live Process Monitor", "Monitor de procesos en vivo",
+        "Real-time CPU & RAM per process with 1-tap stop", "Uso en vivo de CPU y RAM por proceso con detención en 1 toque",
+        ToolCategory.DISPLAY_PERF, Icons.Filled.Speed
     ),
 
     // 6. Dispositivo (1)

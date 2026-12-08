@@ -74,6 +74,7 @@ import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.SetupHelper
 import dev.anjelojcr.slimdroid.tools.BackupManager
 import dev.anjelojcr.slimdroid.tools.BatteryTweaksManager
+import dev.anjelojcr.slimdroid.tools.BootAutoStartPrefs
 import dev.anjelojcr.slimdroid.tools.ButtonActionType
 import dev.anjelojcr.slimdroid.tools.ButtonRemapperStore
 import dev.anjelojcr.slimdroid.tools.NotifyHubStore
@@ -84,6 +85,7 @@ import dev.anjelojcr.slimdroid.tools.QsTileConfigStore
 import dev.anjelojcr.slimdroid.tools.SystemDarkMode
 import dev.anjelojcr.slimdroid.tools.SystemProfile
 import dev.anjelojcr.slimdroid.tools.SystemResetManager
+import dev.anjelojcr.slimdroid.tools.TerminalHistoryStore
 import dev.anjelojcr.slimdroid.tools.TerminalPreset
 import dev.anjelojcr.slimdroid.tools.TerminalPresetManager
 import dev.anjelojcr.slimdroid.ui.components.StatusPill
@@ -290,10 +292,12 @@ fun TerminalScreen() {
     var output by remember(welcomeText) { mutableStateOf(welcomeText) }
     var running by remember { mutableStateOf(false) }
     var presets by remember { mutableStateOf(TerminalPresetManager.getAll(context)) }
+    var history by remember { mutableStateOf(TerminalHistoryStore.getAll(context)) }
     var showSavePreset by remember { mutableStateOf(false) }
 
     fun exec(cmd: String) {
         if (cmd.isBlank() || running) return
+        history = TerminalHistoryStore.record(context, cmd)
         scope.launch {
             running = true
             val res = withContext(Dispatchers.IO) {
@@ -381,6 +385,39 @@ fun TerminalScreen() {
                             .heightIn(min = 120.dp, max = 280.dp)
                             .verticalScroll(rememberScrollState())
                     )
+                }
+            }
+        }
+
+        if (history.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            tr("Historial reciente (${history.size})", "Recent History (${history.size})"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            onClick = {
+                                TerminalHistoryStore.clear(context)
+                                history = emptyList()
+                            }
+                        ) { Text(tr("Limpiar", "Clear"), maxLines = 1, softWrap = false) }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        history.take(10).forEach { cmd ->
+                            AssistChip(
+                                onClick = { commandInput = cmd },
+                                label = { Text(cmd, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -802,6 +839,10 @@ fun SettingsAndBackupScreen(
     var selectedLanguage by remember { mutableStateOf(AppLocaleManager.getLanguage(context)) }
     var pureBlack by remember { mutableStateOf(SystemSettingsManager.isPureBlack(context)) }
     var dynamicColor by remember { mutableStateOf(SystemSettingsManager.isDynamicColor(context)) }
+    var autoStartWatcher by remember { mutableStateOf(BootAutoStartPrefs.isAutoStartWatcher(context)) }
+    var autoStartOverlay by remember { mutableStateOf(BootAutoStartPrefs.isAutoStartOverlay(context)) }
+    var bootProfileId by remember { mutableStateOf(BootAutoStartPrefs.getBootProfileId(context)) }
+    val allProfiles = remember { ProfileManager.getAll(context) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -963,6 +1004,55 @@ fun SettingsAndBackupScreen(
                 pureBlack = v
                 SystemSettingsManager.setPureBlack(context, v)
                 onThemeChanged()
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Arranque automático (al reiniciar)", "Auto-Start on Boot"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(tr("Monitor de acciones en primer plano", "Foreground Auto-Actions Watcher"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(tr("Reactiva reglas por app, congelador y limpieza al apagar pantalla", "Resumes per-app rules, auto-refreeze & screen-off clean"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = autoStartWatcher, onCheckedChange = { v ->
+                            autoStartWatcher = v
+                            BootAutoStartPrefs.setAutoStartWatcher(context, v)
+                        })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(tr("Medidor flotante del sistema", "Floating System Meter Overlay"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(tr("Inicia el HUD de métricas automáticamente tras encender", "Starts the live HUD automatically on boot"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = autoStartOverlay, onCheckedChange = { v ->
+                            autoStartOverlay = v
+                            BootAutoStartPrefs.setAutoStartOverlay(context, v)
+                        })
+                    }
+                    Text(tr("Aplicar perfil al iniciar", "Apply Profile on Boot"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(
+                            selected = bootProfileId == null,
+                            onClick = {
+                                bootProfileId = null
+                                BootAutoStartPrefs.setBootProfileId(context, null)
+                            },
+                            label = { Text(tr("Ninguno", "None"), maxLines = 1, softWrap = false) }
+                        )
+                        allProfiles.forEach { prof ->
+                            FilterChip(
+                                selected = bootProfileId == prof.id,
+                                onClick = {
+                                    bootProfileId = prof.id
+                                    BootAutoStartPrefs.setBootProfileId(context, prof.id)
+                                },
+                                label = { Text(prof.name, maxLines = 1, softWrap = false) }
+                            )
+                        }
+                    }
+                }
             }
         }
 

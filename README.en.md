@@ -6,27 +6,28 @@
 
 > **Language / Idioma:** [🇪🇸 Español](README.md) | **🇬🇧 English**
 
-Complete **Android System Toolbox** (45+ tools) featuring a **Material 3 Expressive** UI, real cached app icons, interactive charts, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
+Complete **Android System Toolbox** (50+ tools) featuring a **Material 3 Expressive** UI, real cached app icons, Home Screen Widget, interactive charts, and a unified batch-optimized **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
 
 [![Latest Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Download%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![License GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 ## Download & Install
 
-1. Download the signed **`SlimDroid-v3.1.2-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`SlimDroid-v3.2.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(If you already have `v2.0.1`+ installed, update directly inside SlimDroid using the built-in updater).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
-## Complete Feature Suite (45+ Tools)
+## Complete Feature Suite (50+ Tools)
 
 ### Main Tabs (Scrollable Material 3 Floating Dock)
 - **Home**: Live device telemetry (free RAM, Battery %/°C, Hz & DPI), quick-action icon grid (Caffeine, AOD, Game, RAM, SystemUI, Rotation), Animation Scales with **live interactive speed preview**, and Display Width (DPI).
-- **Maintenance**: 1-tap **Quick Clean**, **Also refresh media library** toggle, **Clear cache of all apps**, **Close background apps**, direct **Exclusions list**, and **WhatsApp Cleaner**.
-- **System Meter**: Draggable live floating overlay with **Show overlay** and 8 individual metrics: real **FPS** (`Choreographer`), **CPU Frequency**, **CPU Temperature**, **GPU Frequency** (Adreno/Mali), **RAM Usage**, **Battery Level**, **Battery Temperature**, and **Battery Current**.
-- **Developer**: Grouped into *Developer Options* (**USB Debugging**, **Wireless Debugging**, **Sensors Off**), *Apps* (**Don't keep activities**, **Background process limit**), and *Input & Drawing* (**Show taps**, **Pointer location**, **Show layout bounds**, **Profile GPU rendering**, **Force RTL layout**) + extras.
-- **Tools**: 8 color-coded categories with real icons, instant search, category chips, and the **full-screen UAD-ng Debloater** (risk/state/group filters, single & batch removal of active and disabled apps, restore, APK backup & ADB scripts).
+- **Maintenance**: 1-tap **Quick Clean**, **Scheduled Maintenance** (daily or on screen-off), **Also refresh media library**, **Clear cache of all apps**, **Close background apps**, **Exclusions list**, and **WhatsApp Cleaner**.
+- **System Meter**: Customizable floating HUD (persisted drag position, opacity, text size, **click-through** game mode & automatic screen-off pause) with 8 live metrics: **FPS**, **CPU Freq/Temp**, **GPU Freq**, **RAM**, and **Battery (%/°C/mA)**.
+- **Developer**: *Developer Options* (**USB Debugging**, **Wireless Debugging**, **Sensors Off**), *Apps* (**Don't keep activities**, **Background process limit**), and *Input & Drawing* (**Show taps**, **Pointer location**, **Layout bounds**, **GPU Profile**, **Force RTL**).
+- **Tools**: 8 color-coded categories with real icons, instant search, **full-screen UAD-ng Debloater** (risk/state/group filters & **JSON Preset Export/Import**), **App Freezer (Hail/IceBox)** with auto-refreeze home shortcuts, and **Live Process Monitor (CPU/RAM)**.
 - **Battery**: Battery diagnostics & charge threshold alerts, Doze/Saver presets & 10 power policies, Doze Whitelist, and Alarm Revealer.
-- **Shell**: Interactive privileged Shell Terminal, System Profiles + Foreground Auto-Actions, and Notification Hub.
+- **Shell**: Privileged Shell Terminal with **recent command history**, System Profiles + power-aware Foreground Watcher, and Notification Hub.
+- **Extras**: **Home Screen Widget** (live RAM/Battery & 1-tap Quick Clean), **10 custom Quick Settings Tile icons**, **Auto-Start on Boot**, and **Visual App Pickers** for per-app Hz & DPI.
 
 ### Tools Categories
 1. **Apps (9)**:

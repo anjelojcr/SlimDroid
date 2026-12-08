@@ -95,6 +95,14 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
 
+        <!-- App Freezer Shortcut Launcher Trampoline -->
+        <activity
+            android:name=".service.UnfreezeLaunchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Shizuku Binder Provider -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
@@ -157,11 +165,30 @@
             </intent-filter>
         </receiver>
 
-        <!-- Quick Settings Tiles -->
+        <!-- Scheduled Maintenance Receiver -->
+        <receiver
+            android:name=".tools.ScheduledMaintenanceReceiver"
+            android:exported="false" />
+
+        <!-- Home Screen AppWidget -->
+        <receiver
+            android:name=".service.SlimDroidWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="dev.anjelojcr.slimdroid.widget.QUICK_CLEAN" />
+                <action android:name="dev.anjelojcr.slimdroid.widget.REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_slimdroid_info" />
+        </receiver>
+
+        <!-- Quick Settings Tiles (with dedicated icons) -->
         <service
             android:name=".service.CaffeineTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_caffeine"
             android:label="@string/tile_caffeine"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -172,7 +199,7 @@
         <service
             android:name=".service.AlwaysOnDisplayTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_aod"
             android:label="@string/tile_aod"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -183,7 +210,7 @@
         <service
             android:name=".service.GameModeTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_game"
             android:label="@string/tile_game_mode"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -194,7 +221,7 @@
         <service
             android:name=".service.RestartSystemUiTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_restart"
             android:label="@string/tile_restart_sysui"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -205,7 +232,7 @@
         <service
             android:name=".service.ScreenshotTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_screenshot"
             android:label="@string/tile_screenshot"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -216,7 +243,7 @@
         <service
             android:name=".service.SoundTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_sound"
             android:label="@string/tile_sound_mode"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -227,7 +254,7 @@
         <service
             android:name=".service.AnimationTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_animation"
             android:label="@string/tile_animation"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -238,7 +265,7 @@
         <service
             android:name=".service.WidthTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_width"
             android:label="@string/tile_width"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -249,7 +276,7 @@
         <service
             android:name=".service.ProfileTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_profile"
             android:label="@string/tile_profile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -260,7 +287,7 @@
         <service
             android:name=".service.TerminalTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_tile_terminal"
             android:label="@string/tile_terminal"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

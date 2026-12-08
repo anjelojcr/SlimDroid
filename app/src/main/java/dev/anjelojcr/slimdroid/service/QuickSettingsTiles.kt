@@ -3,6 +3,7 @@ package dev.anjelojcr.slimdroid.service
 import android.media.AudioManager
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.tools.AlwaysOnDisplayManager
@@ -108,9 +109,9 @@ class SoundTileService : TileService() {
         val am = getSystemService(AudioManager::class.java) ?: return
         qsTile?.apply {
             label = when (am.ringerMode) {
-                AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
-                AudioManager.RINGER_MODE_SILENT -> "Silent"
-                else -> "Sound"
+                AudioManager.RINGER_MODE_VIBRATE -> AppLocaleManager.tr(this@SoundTileService, "Vibrar", "Vibrate")
+                AudioManager.RINGER_MODE_SILENT -> AppLocaleManager.tr(this@SoundTileService, "Silencio", "Silent")
+                else -> AppLocaleManager.tr(this@SoundTileService, "Sonido", "Sound")
             }
             state = if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             updateTile()

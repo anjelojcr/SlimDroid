@@ -179,6 +179,71 @@ object TerminalPresetManager {
     )
 }
 
+object TerminalHistoryStore {
+    private const val PREFS_NAME = "terminal_history"
+    private const val KEY_HISTORY = "commands"
+    private const val MAX_ITEMS = 20
+
+    internal fun pushCommand(existing: List<String>, command: String): List<String> {
+        val clean = command.trim()
+        if (clean.isEmpty()) return existing
+        return (listOf(clean) + existing.filterNot { it == clean }).take(MAX_ITEMS)
+    }
+
+    fun getAll(context: Context): List<String> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_HISTORY, null)
+            ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            List(arr.length()) { arr.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+
+    fun record(context: Context, command: String): List<String> {
+        val next = pushCommand(getAll(context), command)
+        val arr = JSONArray()
+        next.forEach { arr.put(it) }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_HISTORY, arr.toString()).apply()
+        return next
+    }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_HISTORY, "[]").apply()
+    }
+}
+
+object BootAutoStartPrefs {
+    private const val PREFS_NAME = "boot_autostart_prefs"
+    private const val KEY_WATCHER = "auto_start_watcher"
+    private const val KEY_OVERLAY = "auto_start_overlay"
+    private const val KEY_BOOT_PROFILE_ID = "boot_profile_id"
+
+    fun isAutoStartWatcher(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_WATCHER, false)
+
+    fun setAutoStartWatcher(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_WATCHER, enabled).apply()
+    }
+
+    fun isAutoStartOverlay(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_OVERLAY, false)
+
+    fun setAutoStartOverlay(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_OVERLAY, enabled).apply()
+    }
+
+    fun getBootProfileId(context: Context): String? =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_BOOT_PROFILE_ID, null)
+            ?.takeIf { it.isNotBlank() }
+
+    fun setBootProfileId(context: Context, id: String?) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_BOOT_PROFILE_ID, id.orEmpty()).apply()
+    }
+}
+
 enum class NotifyRuleAction(val label: String, val labelEs: String) {
     WAKE_SCREEN("Wake Screen", "Encender pantalla"),
     SCREEN_FLASH("Screen Color Flash", "Destello de color en pantalla"),
@@ -423,6 +488,12 @@ object BackupManager {
         "slimdroid_system_settings",
         "slimdroid_profiles",
         "terminal_presets",
+        "terminal_history",
+        "boot_autostart_prefs",
+        "system_meter_prefs",
+        "maintenance_prefs",
+        "scheduled_maintenance_prefs",
+        "app_freezer_prefs",
         "notify_hub",
         "button_remapper",
         "qs_tile_config",
