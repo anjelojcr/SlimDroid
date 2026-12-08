@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/slimdroid-icon.png" alt="SlimDroid" width="96" />
+</p>
+
 # SlimDroid
 
 > **Idioma / Language:** **🇪🇸 Español** | [🇬🇧 English](README.en.md)
@@ -9,7 +13,7 @@ Completa **Caja de Herramientas del Sistema Android** (45+ utilidades) con dise�
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`SlimDroid-v3.1.1-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`SlimDroid-v3.1.2-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Si ya tienes `v2.0.1`+ instalada, puedes actualizar directo desde el botón de actualizar dentro de la app).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 

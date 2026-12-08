@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/slimdroid-icon.png" alt="SlimDroid" width="96" />
+</p>
+
 # SlimDroid
 
 > **Language / Idioma:** [🇪🇸 Español](README.md) | **🇬🇧 English**
@@ -9,7 +13,7 @@ Complete **Android System Toolbox** (45+ tools) featuring a **Material 3 Express
 
 ## Download & Install
 
-1. Download the signed **`SlimDroid-v3.1.1-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`SlimDroid-v3.1.2-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(If you already have `v2.0.1`+ installed, update directly inside SlimDroid using the built-in updater).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 

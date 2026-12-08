@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left & Right Android Antennae -->
+    <path
+        android:pathData="M42,41 L36.5,32"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M66,41 L71.5,32"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round" />
+
+    <!-- Android Head Dome with Lightning Bolt Cutout -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M29,62 C29,48.2 40.2,37 54,37 C67.8,37 79,48.2 79,62 Z M57,43.5 L47,56.2 L53.5,56.2 L51.4,62 L54.8,62 L61.4,51.6 L55.2,51.6 Z" />
+
+    <!-- Top Tuning Slider Track & Knob -->
+    <path
+        android:pathData="M36,69 L40,69 M48,69 L72,69"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M44,69 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.6" />
+
+    <!-- Bottom Tuning Slider Track & Knob -->
+    <path
+        android:pathData="M36,76.5 L60,76.5 M68,76.5 L72,76.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M64,76.5 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.6" />
+</vector>
