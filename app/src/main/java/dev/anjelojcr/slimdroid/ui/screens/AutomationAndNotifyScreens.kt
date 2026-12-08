@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -55,10 +56,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.anjelojcr.slimdroid.BuildConfig
+import dev.anjelojcr.slimdroid.R
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
+import dev.anjelojcr.slimdroid.core.UpdateCheckResult
 import dev.anjelojcr.slimdroid.service.ForegroundAppWatcherService
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.SetupHelper
@@ -721,7 +726,9 @@ fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
 @Composable
 fun SettingsAndBackupScreen(
     onOpenSetup: () -> Unit,
-    onThemeChanged: () -> Unit
+    onThemeChanged: () -> Unit,
+    updateResult: UpdateCheckResult? = null,
+    onCheckUpdates: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -768,6 +775,48 @@ fun SettingsAndBackupScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.updater_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        when (updateResult) {
+                            is UpdateCheckResult.UpdateAvailable -> StatusPill(
+                                label = updateResult.release.tagName,
+                                tone = StatusTone.ACTIVE
+                            )
+                            is UpdateCheckResult.UpToDate -> StatusPill(
+                                label = "v${BuildConfig.VERSION_NAME}",
+                                tone = StatusTone.INFO
+                            )
+                            else -> StatusPill(
+                                label = "v${BuildConfig.VERSION_NAME}",
+                                tone = StatusTone.INFO
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.updater_card_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onCheckUpdates) {
+                        Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.action_check_updates))
+                    }
+                }
+            }
+        }
+
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

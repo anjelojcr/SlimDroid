@@ -4,3 +4,6 @@
 }
 -keep class rikka.shizuku.** { *; }
 -keep class moe.shizuku.** { *; }
+
+# Keep ZXing QR encoder internals
+-keep class com.google.zxing.** { *; }

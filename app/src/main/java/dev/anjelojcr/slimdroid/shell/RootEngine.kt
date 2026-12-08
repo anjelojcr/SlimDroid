@@ -2,6 +2,7 @@ package dev.anjelojcr.slimdroid.shell
 
 import android.util.Log
 import java.io.File
+import java.io.InputStream
 
 object RootEngine {
     private const val TAG = "RootEngine"
@@ -59,6 +60,24 @@ object RootEngine {
             result
         } catch (t: Throwable) {
             Log.e(TAG, "Root execution error: ${command.joinToString(" ")}", t)
+            ShellResult(-1, t.message ?: t.javaClass.simpleName)
+        }
+    }
+
+    fun executeWithInput(command: Array<String>, stdin: InputStream): ShellResult {
+        if (command.isEmpty()) {
+            return ShellResult(-1, "Empty command")
+        }
+        val shellCommand = command.joinToString(" ") { shellQuote(it) }
+        return try {
+            val process = ProcessBuilder("su", "-c", shellCommand)
+                .redirectErrorStream(false)
+                .start()
+            val result = ProcessStreamDrainer.runWithInput(process, stdin)
+            Log.d(TAG, "Root(stdin) exit=${result.exitCode} cmd=${command.joinToString(" ")}")
+            result
+        } catch (t: Throwable) {
+            Log.e(TAG, "Root(stdin) execution error: ${command.joinToString(" ")}", t)
             ShellResult(-1, t.message ?: t.javaClass.simpleName)
         }
     }

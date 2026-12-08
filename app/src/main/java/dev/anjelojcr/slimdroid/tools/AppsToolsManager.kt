@@ -140,9 +140,12 @@ object ShellApkInstaller {
                 ?: return InstallOutcome(false, "Failed to create install session: ${createRes.output}")
 
             stagedApks.forEachIndexed { index, apk ->
-                val writeRes = CommandExecutor.execute(
-                    arrayOf("pm", "install-write", "-S", apk.length().toString(), sessionId, "split_$index.apk", apk.absolutePath)
-                )
+                val writeRes = apk.inputStream().use { input ->
+                    CommandExecutor.executeWithInput(
+                        arrayOf("pm", "install-write", "-S", apk.length().toString(), sessionId, "split_$index.apk", "-"),
+                        input
+                    )
+                }
                 if (!writeRes.isSuccess || !writeRes.output.contains("Success", ignoreCase = true)) {
                     CommandExecutor.execute(arrayOf("pm", "install-abandon", sessionId))
                     return InstallOutcome(false, "Write failed (${apk.name}): ${writeRes.output}")

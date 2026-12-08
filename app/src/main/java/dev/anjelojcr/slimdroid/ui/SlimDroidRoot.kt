@@ -14,8 +14,11 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +42,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.R
+import dev.anjelojcr.slimdroid.core.AppUpdater
+import dev.anjelojcr.slimdroid.core.UpdateCheckResult
 import dev.anjelojcr.slimdroid.data.BackendStatus
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.RootEngine
@@ -46,6 +51,7 @@ import dev.anjelojcr.slimdroid.shell.SetupHelper
 import dev.anjelojcr.slimdroid.ui.components.SetupDialog
 import dev.anjelojcr.slimdroid.ui.components.StatusPill
 import dev.anjelojcr.slimdroid.ui.components.StatusTone
+import dev.anjelojcr.slimdroid.ui.components.UpdateDialog
 import dev.anjelojcr.slimdroid.ui.screens.ActivityLauncherScreen
 import dev.anjelojcr.slimdroid.ui.screens.AlarmRevealerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkExtractorScreen
@@ -104,11 +110,30 @@ fun SlimDroidRoot(
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var activeTool by remember { mutableStateOf<ToolRoute?>(null) }
     var showSetupDialog by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
 
     var selectedBackend by remember { mutableStateOf(CommandExecutor.getBackend()) }
     var backendStatus by remember { mutableStateOf(CommandExecutor.resolveStatus(checkRoot = false)) }
     var rootAvailable by remember { mutableStateOf(RootEngine.cachedStatus()) }
     var isCheckingRoot by remember { mutableStateOf(false) }
+
+    fun triggerUpdateCheck(openDialog: Boolean) {
+        if (openDialog) showUpdateDialog = true
+        if (isCheckingUpdate) return
+        scope.launch {
+            isCheckingUpdate = true
+            updateResult = withContext(Dispatchers.IO) { AppUpdater.checkForUpdate() }
+            isCheckingUpdate = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (updateResult == null && !isCheckingUpdate) {
+            updateResult = withContext(Dispatchers.IO) { AppUpdater.checkForUpdate() }
+        }
+    }
 
     LaunchedEffect(shizukuSignal) {
         withContext(Dispatchers.IO) {
@@ -158,6 +183,26 @@ fun SlimDroidRoot(
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        if (updateResult == null || updateResult is UpdateCheckResult.Error) {
+                            triggerUpdateCheck(openDialog = true)
+                        } else {
+                            showUpdateDialog = true
+                        }
+                    }) {
+                        BadgedBox(
+                            badge = {
+                                if (updateResult is UpdateCheckResult.UpdateAvailable) {
+                                    Badge()
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.SystemUpdate,
+                                contentDescription = stringResource(R.string.action_check_updates)
+                            )
+                        }
+                    }
                     IconButton(onClick = { showSetupDialog = true }) {
                         Icon(Icons.Filled.Security, contentDescription = stringResource(R.string.action_setup))
                     }
@@ -217,7 +262,9 @@ fun SlimDroidRoot(
                     ToolRoute.SHORTCUTS -> ShortcutsScreen(onOpenActivityLauncher = { activeTool = ToolRoute.ACTIVITY_LAUNCHER })
                     ToolRoute.SETTINGS_BACKUP -> SettingsAndBackupScreen(
                         onOpenSetup = { showSetupDialog = true },
-                        onThemeChanged = onThemeChanged
+                        onThemeChanged = onThemeChanged,
+                        updateResult = updateResult,
+                        onCheckUpdates = { triggerUpdateCheck(openDialog = true) }
                     )
                     ToolRoute.WIFI_PASSWORDS -> WifiPasswordsScreen()
                     ToolRoute.HOTSPOT -> HotspotManagerScreen()
@@ -274,6 +321,16 @@ fun SlimDroidRoot(
                 }
             },
             onDismiss = { showSetupDialog = false }
+        )
+    }
+
+    if (showUpdateDialog) {
+        UpdateDialog(
+            isChecking = isCheckingUpdate,
+            result = updateResult,
+            hasPrivilege = backendStatus != BackendStatus.ADB_ONLY,
+            onRecheck = { triggerUpdateCheck(openDialog = true) },
+            onDismiss = { showUpdateDialog = false }
         )
     }
 }

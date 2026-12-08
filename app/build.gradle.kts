@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -11,16 +13,57 @@ android {
         applicationId = "dev.anjelojcr.slimdroid"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val keystoreProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val keystorePath = System.getenv("SLIMDROID_KEYSTORE_PATH")
+        ?: keystoreProps.getProperty("storeFile")
+    val keystorePassword = System.getenv("SLIMDROID_KEYSTORE_PASSWORD")
+        ?: keystoreProps.getProperty("storePassword")
+    val keyAliasName = System.getenv("SLIMDROID_KEY_ALIAS")
+        ?: keystoreProps.getProperty("keyAlias")
+    val keyPasswordValue = System.getenv("SLIMDROID_KEY_PASSWORD")
+        ?: keystoreProps.getProperty("keyPassword")
+    val resolvedKeystoreFile = keystorePath?.takeIf { it.isNotBlank() }?.let { path ->
+        val direct = file(path)
+        if (direct.exists()) direct else rootProject.file(path)
+    }
+    val hasReleaseKeystore = resolvedKeystoreFile != null &&
+        resolvedKeystoreFile.exists() &&
+        !keystorePassword.isNullOrBlank() &&
+        !keyAliasName.isNullOrBlank() &&
+        !keyPasswordValue.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = resolvedKeystoreFile
+                storePassword = keystorePassword
+                keyAlias = keyAliasName
+                keyPassword = keyPasswordValue
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -68,5 +111,6 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

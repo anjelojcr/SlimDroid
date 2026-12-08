@@ -3,6 +3,7 @@ package dev.anjelojcr.slimdroid.shell
 import android.content.pm.PackageManager
 import android.util.Log
 import rikka.shizuku.Shizuku
+import java.io.InputStream
 import java.lang.reflect.Method
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -108,6 +109,22 @@ object ShizukuEngine {
             result
         } catch (t: Throwable) {
             Log.e(TAG, "Shizuku execution error: ${command.joinToString(" ")}", t)
+            ShellResult(-1, t.message ?: t.javaClass.simpleName)
+        }
+    }
+
+    fun executeWithInput(command: Array<String>, stdin: InputStream): ShellResult {
+        return try {
+            if (!hasPermission()) {
+                Log.d(TAG, "Shizuku permission not granted: ${command.joinToString(" ")}")
+                return ShellResult(-1, "Shizuku permission not granted")
+            }
+            val process = newProcessMethod.invoke(null, command, null, null) as Process
+            val result = ProcessStreamDrainer.runWithInput(process, stdin)
+            Log.d(TAG, "Shizuku(stdin) exit=${result.exitCode} cmd=${command.joinToString(" ")}")
+            result
+        } catch (t: Throwable) {
+            Log.e(TAG, "Shizuku(stdin) execution error: ${command.joinToString(" ")}", t)
             ShellResult(-1, t.message ?: t.javaClass.simpleName)
         }
     }

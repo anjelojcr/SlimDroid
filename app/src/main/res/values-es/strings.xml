@@ -157,4 +157,28 @@
     <string name="toast_root_denied">Root directo (su) no disponible.</string>
     <string name="toast_shizuku_denied">Permiso de Shizuku denegado.</string>
     <string name="toast_requires_privilege">Requiere Shizuku o Root. Aún puedes copiar el comando ADB.</string>
+
+    <!-- Actualizador integrado -->
+    <string name="action_check_updates">Buscar actualizaciones</string>
+    <string name="updater_title">Actualizaciones de la app</string>
+    <string name="updater_card_subtitle">Comprueba GitHub Releases y descarga e instala nuevas versiones directo desde SlimDroid.</string>
+    <string name="updater_current_version">Versión instalada: v%1$s</string>
+    <string name="updater_new_version_available">Actualización disponible: %1$s</string>
+    <string name="updater_up_to_date">Ya tienes la última versión (v%1$s).</string>
+    <string name="updater_checking">Buscando en GitHub Releases…</string>
+    <string name="updater_changelog_label">Novedades</string>
+    <string name="updater_no_apk_asset">Este release aún no tiene un APK adjunto. Abre GitHub para verlo.</string>
+    <string name="updater_btn_download_install">Descargar e instalar</string>
+    <string name="updater_btn_install_ready">Instalar APK descargado</string>
+    <string name="updater_btn_silent_install">Actualizar en silencio (Shizuku/Root)</string>
+    <string name="updater_btn_open_github">Ver en GitHub</string>
+    <string name="updater_btn_check_again">Volver a comprobar</string>
+    <string name="updater_downloading">Descargando actualización…</string>
+    <string name="updater_installing_silent">Instalando en silencio con Shizuku/Root…</string>
+    <string name="updater_error_prefix">Error al comprobar actualizaciones: %1$s</string>
+    <string name="updater_download_failed">No se pudo descargar o verificar el archivo APK.</string>
+    <string name="updater_allow_unknown_sources">Permite a SlimDroid instalar apps desconocidas y vuelve a tocar Instalar.</string>
+    <string name="updater_silent_failed">La instalación silenciosa falló. Abriendo instalador de Android…</string>
+    <string name="updater_silent_success">Actualización instalada correctamente.</string>
+    <string name="updater_installer_error">No se pudo abrir el instalador de paquetes de Android.</string>
 </resources>

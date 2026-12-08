@@ -58,4 +58,27 @@ internal object ProcessStreamDrainer {
             runCatching { process.destroy() }
         }
     }
+
+    fun runWithInput(process: Process, stdin: InputStream): ShellResult {
+        return try {
+            val lines = ArrayDeque<String>()
+            val stdoutThread = Thread { drainInto(process.inputStream, lines) }
+            val stderrThread = Thread { drainInto(process.errorStream, lines) }
+            stdoutThread.start()
+            stderrThread.start()
+            runCatching {
+                process.outputStream.use { out ->
+                    stdin.copyTo(out)
+                    out.flush()
+                }
+            }
+            stdoutThread.join()
+            stderrThread.join()
+            val exitCode = process.waitFor()
+            val snapshot = synchronized(lines) { lines.toList() }
+            ShellResult(exitCode, truncate(snapshot))
+        } finally {
+            runCatching { process.destroy() }
+        }
+    }
 }

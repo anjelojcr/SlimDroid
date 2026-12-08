@@ -54,11 +54,26 @@ Complete **Android System Toolbox** built with **Kotlin** and **Jetpack Compose 
 - **Button Remapper**: Power/Volume trigger actions (Torch, Screenshot, Kill Foreground App, Media Play/Pause, Restart SystemUI, Custom Shell).
 - **10 Quick Settings Tiles**: Caffeine, Always-On Display, Game Mode, Restart SystemUI, Screenshot, Sound Mode, Animation Preset, Display Width, System Profile, and Quick Shell.
 - **Backup & Restore**: Export/import all SlimDroid settings, presets, profiles, rules, and debloat history as JSON.
+- **Built-in GitHub Releases Updater**: Checks `releases/latest` automatically on startup and on demand from the top bar or Settings, displays release notes and file size, downloads the latest signed APK with live progress, and installs directly via Android's Package Installer (`FileProvider`) or silently in one tap using Shizuku/Root (`pm install-write` over stdin).
+
+## Download
+
+Grab the latest signed APK directly from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest). Once installed, future updates can be checked, downloaded, and installed straight from inside SlimDroid.
 
 ## Building
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug
+```
+
+For a signed release build, provide your keystore via environment variables:
+
+```bash
+SLIMDROID_KEYSTORE_PATH=slimdroid-release.jks \
+SLIMDROID_KEYSTORE_PASSWORD=... \
+SLIMDROID_KEY_ALIAS=slimdroid \
+SLIMDROID_KEY_PASSWORD=... \
+./gradlew assembleRelease
 ```
 
 ## License

@@ -3,6 +3,7 @@ package dev.anjelojcr.slimdroid.shell
 import android.content.Context
 import dev.anjelojcr.slimdroid.data.BackendStatus
 import dev.anjelojcr.slimdroid.data.ExecutionBackend
+import java.io.InputStream
 
 object CommandExecutor {
     private const val PREFS_NAME = "slimdroid_prefs"
@@ -77,6 +78,22 @@ object CommandExecutor {
                     ShizukuEngine.execute(command)
                 } else if (RootEngine.isAvailable(forceRecheck = false)) {
                     RootEngine.execute(command)
+                } else {
+                    ShellResult(-1, "Neither Shizuku nor Root access is available")
+                }
+            }
+        }
+    }
+
+    fun executeWithInput(command: Array<String>, stdin: InputStream): ShellResult {
+        return when (preferredBackend) {
+            ExecutionBackend.SHIZUKU -> ShizukuEngine.executeWithInput(command, stdin)
+            ExecutionBackend.ROOT -> RootEngine.executeWithInput(command, stdin)
+            ExecutionBackend.AUTO -> {
+                if (ShizukuEngine.hasPermission()) {
+                    ShizukuEngine.executeWithInput(command, stdin)
+                } else if (RootEngine.isAvailable(forceRecheck = false)) {
+                    RootEngine.executeWithInput(command, stdin)
                 } else {
                     ShellResult(-1, "Neither Shizuku nor Root access is available")
                 }
