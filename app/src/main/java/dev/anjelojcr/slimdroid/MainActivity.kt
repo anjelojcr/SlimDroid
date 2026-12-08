@@ -1,5 +1,6 @@
 package dev.anjelojcr.slimdroid
 
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
@@ -9,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.ShizukuEngine
@@ -39,6 +41,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,7 +62,8 @@ class MainActivity : ComponentActivity() {
             SlimDroidTheme(dynamicColor = dynamic, pureBlack = pureBlack) {
                 SlimDroidRoot(
                     shizukuSignal = shizukuSignal,
-                    onThemeChanged = { themeSignal++ }
+                    onThemeChanged = { themeSignal++ },
+                    onLanguageChanged = { recreate() }
                 )
             }
         }

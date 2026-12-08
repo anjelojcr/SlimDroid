@@ -181,4 +181,16 @@
     <string name="updater_silent_failed">La instalación silenciosa falló. Abriendo instalador de Android…</string>
     <string name="updater_silent_success">Actualización instalada correctamente.</string>
     <string name="updater_installer_error">No se pudo abrir el instalador de paquetes de Android.</string>
+
+    <!-- Tiles de Ajustes Rápidos -->
+    <string name="tile_caffeine">Cafeína</string>
+    <string name="tile_aod">Pantalla siempre activa</string>
+    <string name="tile_game_mode">Modo Juego</string>
+    <string name="tile_restart_sysui">Reiniciar SystemUI</string>
+    <string name="tile_screenshot">Captura de pantalla</string>
+    <string name="tile_sound_mode">Modo de sonido</string>
+    <string name="tile_animation">Preset de animación</string>
+    <string name="tile_width">Ancho de pantalla</string>
+    <string name="tile_profile">Perfil del sistema</string>
+    <string name="tile_terminal">Shell rápido</string>
 </resources>

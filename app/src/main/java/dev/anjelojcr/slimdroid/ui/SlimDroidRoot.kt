@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.R
 import dev.anjelojcr.slimdroid.core.AppUpdater
 import dev.anjelojcr.slimdroid.core.UpdateCheckResult
+import dev.anjelojcr.slimdroid.core.isSpanishUi
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.data.BackendStatus
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.RootEngine
@@ -90,22 +92,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class MainTab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Filled.Home),
-    DEBLOATER("Debloater", Icons.Filled.DeleteSweep),
-    TOOLS("Tools", Icons.Filled.Build),
-    PROFILES("Profiles", Icons.Filled.Tune),
-    TERMINAL("Shell", Icons.Filled.Terminal)
+enum class MainTab(val labelEs: String, val labelEn: String, val icon: ImageVector) {
+    HOME("Inicio", "Home", Icons.Filled.Home),
+    DEBLOATER("Debloater", "Debloater", Icons.Filled.DeleteSweep),
+    TOOLS("Herram.", "Tools", Icons.Filled.Build),
+    PROFILES("Perfiles", "Profiles", Icons.Filled.Tune),
+    TERMINAL("Shell", "Shell", Icons.Filled.Terminal);
+
+    fun label(es: Boolean): String = if (es) labelEs else labelEn
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SlimDroidRoot(
     shizukuSignal: Int,
-    onThemeChanged: () -> Unit
+    onThemeChanged: () -> Unit,
+    onLanguageChanged: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val es = isSpanishUi()
 
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var activeTool by remember { mutableStateOf<ToolRoute?>(null) }
@@ -153,13 +159,13 @@ fun SlimDroidRoot(
                 navigationIcon = {
                     if (tool != null) {
                         IconButton(onClick = { activeTool = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Atrás", "Back"))
                         }
                     }
                 },
                 title = {
                     if (tool != null) {
-                        Text(tool.title, fontWeight = FontWeight.Bold)
+                        Text(tool.title(es), fontWeight = FontWeight.Bold)
                     } else {
                         Column {
                             Text(
@@ -208,7 +214,7 @@ fun SlimDroidRoot(
                     }
                     if (tool != ToolRoute.SETTINGS_BACKUP) {
                         IconButton(onClick = { activeTool = ToolRoute.SETTINGS_BACKUP }) {
-                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                            Icon(Icons.Filled.Settings, contentDescription = tr("Ajustes", "Settings"))
                         }
                     }
                 }
@@ -218,11 +224,12 @@ fun SlimDroidRoot(
             if (activeTool == null) {
                 NavigationBar {
                     MainTab.entries.forEach { tab ->
+                        val tabLabel = tab.label(es)
                         NavigationBarItem(
                             selected = currentTab == tab,
                             onClick = { currentTab = tab },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
+                            icon = { Icon(tab.icon, contentDescription = tabLabel) },
+                            label = { Text(tabLabel) }
                         )
                     }
                 }
@@ -263,6 +270,7 @@ fun SlimDroidRoot(
                     ToolRoute.SETTINGS_BACKUP -> SettingsAndBackupScreen(
                         onOpenSetup = { showSetupDialog = true },
                         onThemeChanged = onThemeChanged,
+                        onLanguageChanged = onLanguageChanged,
                         updateResult = updateResult,
                         onCheckUpdates = { triggerUpdateCheck(openDialog = true) }
                     )

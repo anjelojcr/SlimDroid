@@ -2,6 +2,7 @@ package dev.anjelojcr.slimdroid.service
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -27,12 +28,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.R
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.LinkCleaner
 import dev.anjelojcr.slimdroid.ui.theme.SlimDroidTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class ShareActionsActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val incoming = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
@@ -60,7 +67,7 @@ class ShareActionsActivity : ComponentActivity() {
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = if (resolving) "Resolving redirects…" else cleaned,
+                            text = if (resolving) tr("Resolviendo redirecciones…", "Resolving redirects…") else cleaned,
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -81,7 +88,7 @@ class ShareActionsActivity : ComponentActivity() {
                                 startActivity(Intent.createChooser(share, null))
                                 finish()
                             }) {
-                                Text("Share")
+                                Text(tr("Compartir", "Share"))
                             }
                             TextButton(onClick = { finish() }) {
                                 Text(getString(R.string.action_close))

@@ -115,51 +115,53 @@ object PerAppWidthManager {
 object StatusBarIconsManager {
     private const val ICON_BLACKLIST_KEY = "icon_blacklist"
 
-    data class IconSlot(val key: String, val label: String)
+    data class IconSlot(val key: String, val label: String, val labelEs: String = label) {
+        fun displayName(es: Boolean): String = if (es) labelEs else label
+    }
 
     val allSlots: List<IconSlot> = listOf(
-        IconSlot("wifi", "Wi-Fi"),
-        IconSlot("wifi_standard", "Wi-Fi Standard"),
-        IconSlot("wifi_calling", "Wi-Fi Calling"),
-        IconSlot("mobile", "Mobile Signal"),
-        IconSlot("data_connection", "Mobile Data"),
-        IconSlot("data_saver", "Data Saver"),
-        IconSlot("roaming", "Roaming"),
-        IconSlot("volte", "VoLTE"),
-        IconSlot("vonr", "VoNR"),
-        IconSlot("vowifi", "VoWiFi"),
-        IconSlot("ims", "IMS"),
-        IconSlot("internet", "Internet"),
-        IconSlot("call_strength", "Call Strength"),
-        IconSlot("no_calling", "No Calling"),
-        IconSlot("cdma_eri", "CDMA ERI"),
-        IconSlot("airplane", "Airplane Mode"),
-        IconSlot("bluetooth", "Bluetooth"),
-        IconSlot("bluetooth_handsfree_battery", "Bluetooth Battery"),
-        IconSlot("hotspot", "Hotspot"),
-        IconSlot("vpn", "VPN"),
-        IconSlot("nfc", "NFC"),
-        IconSlot("cast", "Cast / Screen Mirror"),
-        IconSlot("connected_display", "External Display"),
-        IconSlot("ethernet", "Ethernet"),
-        IconSlot("location", "Location / GPS"),
-        IconSlot("alarm_clock", "Alarm Clock"),
-        IconSlot("clock", "Clock"),
-        IconSlot("battery", "Battery"),
-        IconSlot("volume", "Volume / Vibrate"),
-        IconSlot("mute", "Mute"),
-        IconSlot("zen", "Do Not Disturb (Zen)"),
-        IconSlot("headset", "Headset"),
-        IconSlot("speakerphone", "Speakerphone"),
-        IconSlot("rotate", "Auto-Rotate"),
-        IconSlot("screen_record", "Screen Record"),
-        IconSlot("ime", "Keyboard / IME"),
-        IconSlot("managed_profile", "Work Profile"),
-        IconSlot("secure", "Secure / Lock"),
-        IconSlot("sensors_off", "Sensors Off"),
-        IconSlot("sync_active", "Sync Active"),
-        IconSlot("sync_failing", "Sync Failing"),
-        IconSlot("tty", "TTY")
+        IconSlot("wifi", "Wi-Fi", "Wi-Fi"),
+        IconSlot("wifi_standard", "Wi-Fi Standard", "Estándar Wi-Fi"),
+        IconSlot("wifi_calling", "Wi-Fi Calling", "Llamadas Wi-Fi"),
+        IconSlot("mobile", "Mobile Signal", "Señal móvil"),
+        IconSlot("data_connection", "Mobile Data", "Datos móviles"),
+        IconSlot("data_saver", "Data Saver", "Ahorro de datos"),
+        IconSlot("roaming", "Roaming", "Itinerancia (Roaming)"),
+        IconSlot("volte", "VoLTE", "VoLTE"),
+        IconSlot("vonr", "VoNR", "VoNR"),
+        IconSlot("vowifi", "VoWiFi", "VoWiFi"),
+        IconSlot("ims", "IMS", "IMS"),
+        IconSlot("internet", "Internet", "Internet"),
+        IconSlot("call_strength", "Call Strength", "Señal de llamada"),
+        IconSlot("no_calling", "No Calling", "Sin llamadas"),
+        IconSlot("cdma_eri", "CDMA ERI", "CDMA ERI"),
+        IconSlot("airplane", "Airplane Mode", "Modo avión"),
+        IconSlot("bluetooth", "Bluetooth", "Bluetooth"),
+        IconSlot("bluetooth_handsfree_battery", "Bluetooth Battery", "Batería Bluetooth"),
+        IconSlot("hotspot", "Hotspot", "Zona Wi-Fi (Hotspot)"),
+        IconSlot("vpn", "VPN", "VPN"),
+        IconSlot("nfc", "NFC", "NFC"),
+        IconSlot("cast", "Cast / Screen Mirror", "Transmitir pantalla"),
+        IconSlot("connected_display", "External Display", "Pantalla externa"),
+        IconSlot("ethernet", "Ethernet", "Ethernet"),
+        IconSlot("location", "Location / GPS", "Ubicación / GPS"),
+        IconSlot("alarm_clock", "Alarm Clock", "Alarma"),
+        IconSlot("clock", "Clock", "Reloj"),
+        IconSlot("battery", "Battery", "Batería"),
+        IconSlot("volume", "Volume / Vibrate", "Volumen / Vibración"),
+        IconSlot("mute", "Mute", "Silencio"),
+        IconSlot("zen", "Do Not Disturb (Zen)", "No molestar (Zen)"),
+        IconSlot("headset", "Headset", "Auriculares"),
+        IconSlot("speakerphone", "Speakerphone", "Altavoz"),
+        IconSlot("rotate", "Auto-Rotate", "Rotación automática"),
+        IconSlot("screen_record", "Screen Record", "Grabación de pantalla"),
+        IconSlot("ime", "Keyboard / IME", "Teclado / IME"),
+        IconSlot("managed_profile", "Work Profile", "Perfil de trabajo"),
+        IconSlot("secure", "Secure / Lock", "Seguridad / Candado"),
+        IconSlot("sensors_off", "Sensors Off", "Sensores desactivados"),
+        IconSlot("sync_active", "Sync Active", "Sincronización activa"),
+        IconSlot("sync_failing", "Sync Failing", "Error de sincronización"),
+        IconSlot("tty", "TTY", "TTY")
     )
 
     fun getHiddenSlots(context: Context): Set<String> {
@@ -184,20 +186,24 @@ object StatusBarIconsManager {
     fun showAll(context: Context): Boolean = setHiddenSlots(context, emptySet())
 }
 
-enum class MonetPaletteStyle(val key: String, val label: String) {
-    TONAL_SPOT("TONAL_SPOT", "Tonal Spot"),
-    VIBRANT("VIBRANT", "Vibrant"),
-    EXPRESSIVE("EXPRESSIVE", "Expressive"),
-    SPRITZ("SPRITZ", "Neutral / Spritz"),
-    RAINBOW("RAINBOW", "Rainbow"),
-    FRUIT_SALAD("FRUIT_SALAD", "Fruit Salad"),
-    MONOCHROMATIC("MONOCHROMATIC", "Monochrome")
+enum class MonetPaletteStyle(val key: String, val label: String, val labelEs: String) {
+    TONAL_SPOT("TONAL_SPOT", "Tonal Spot", "Tonal"),
+    VIBRANT("VIBRANT", "Vibrant", "Vibrante"),
+    EXPRESSIVE("EXPRESSIVE", "Expressive", "Expresivo"),
+    SPRITZ("SPRITZ", "Neutral / Spritz", "Neutro / Spritz"),
+    RAINBOW("RAINBOW", "Rainbow", "Arcoíris"),
+    FRUIT_SALAD("FRUIT_SALAD", "Fruit Salad", "Frutal"),
+    MONOCHROMATIC("MONOCHROMATIC", "Monochrome", "Monocromático");
+
+    fun displayLabel(es: Boolean): String = if (es) labelEs else label
 }
 
-enum class SystemDarkMode(val cmdValue: String, val label: String) {
-    AUTO("auto", "Auto"),
-    LIGHT("no", "Light"),
-    DARK("yes", "Dark")
+enum class SystemDarkMode(val cmdValue: String, val label: String, val labelEs: String) {
+    AUTO("auto", "Auto", "Automático"),
+    LIGHT("no", "Light", "Claro"),
+    DARK("yes", "Dark", "Oscuro");
+
+    fun displayLabel(es: Boolean): String = if (es) labelEs else label
 }
 
 object SystemColorsManager {

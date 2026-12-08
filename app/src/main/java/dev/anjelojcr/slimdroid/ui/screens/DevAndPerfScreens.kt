@@ -43,6 +43,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
+import dev.anjelojcr.slimdroid.core.isSpanishUi
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.service.FpsOverlayService
 import dev.anjelojcr.slimdroid.tools.ApkExtractorManager
 import dev.anjelojcr.slimdroid.tools.AppThreadingManager
@@ -93,7 +96,12 @@ fun DeveloperScreen() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) { action() }
             if (ok) onOk()
-            Toast.makeText(context, if (ok) "$label updated" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                if (ok) AppLocaleManager.tr(context, "$label actualizado", "$label updated")
+                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -106,34 +114,34 @@ fun DeveloperScreen() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
-                        toggle("SystemUI Restart", { DeveloperOptionsManager.restartSystemUi() }) {}
+                        toggle("SystemUI", { DeveloperOptionsManager.restartSystemUi() }) {}
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text("Restart SystemUI") }
+                ) { Text(tr("Reiniciar SystemUI", "Restart SystemUI")) }
                 OutlinedButton(
                     onClick = {
-                        toggle("Trim Caches", { DeveloperOptionsManager.clearAllAppCaches() }) {}
+                        toggle(AppLocaleManager.tr(context, "Caché", "Caches"), { DeveloperOptionsManager.clearAllAppCaches() }) {}
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text("Clear App Caches") }
+                ) { Text(tr("Limpiar cachés", "Clear App Caches")) }
             }
         }
 
-        item { ToggleRow("USB Debugging (ADB)", "adb_enabled", adb) { v -> toggle("ADB", { DeveloperOptionsManager.setAdbEnabled(context, v) }) { adb = v } } }
-        item { ToggleRow("Wireless Debugging", "adb_wifi_enabled", adbWifi) { v -> toggle("Wireless ADB", { DeveloperOptionsManager.setAdbWifiEnabled(context, v) }) { adbWifi = v } } }
-        item { ToggleRow("Don't Keep Activities", "always_finish_activities", alwaysFinish) { v -> toggle("Don't Keep Activities", { DeveloperOptionsManager.setAlwaysFinishActivities(context, v) }) { alwaysFinish = v } } }
-        item { ToggleRow("Limit Background Processes", "max_cached_processes=1", bgLimit) { v -> toggle("BG Process Limit", { DeveloperOptionsManager.setBackgroundProcessLimited(context, v) }) { bgLimit = v } } }
-        item { ToggleRow("Show Touches", "show_touches", showTouches) { v -> toggle("Show Touches", { DeveloperOptionsManager.setShowTouches(context, v) }) { showTouches = v } } }
-        item { ToggleRow("Pointer Location", "pointer_location", pointerLoc) { v -> toggle("Pointer Location", { DeveloperOptionsManager.setPointerLocation(context, v) }) { pointerLoc = v } } }
-        item { ToggleRow("Show Layout Bounds", "debug.layout", layoutBounds) { v -> toggle("Layout Bounds", { DeveloperOptionsManager.setLayoutBounds(v) }) { layoutBounds = v } } }
-        item { ToggleRow("GPU Rendering Profile Bars", "debug.hwui.profile=visual_bars", gpuBars) { v -> toggle("GPU Profile", { DeveloperOptionsManager.setGpuProfiling(v) }) { gpuBars = v } } }
-        item { ToggleRow("Force RTL Layout", "debug.force_rtl", forceRtl) { v -> toggle("Force RTL", { DeveloperOptionsManager.setForceRtl(v) }) { forceRtl = v } } }
-        item { ToggleRow("Status Bar Clock Seconds", "clock_seconds", clockSeconds) { v -> toggle("Clock Seconds", { DeveloperOptionsManager.setClockSeconds(context, v) }) { clockSeconds = v } } }
-        item { ToggleRow("Disable Fancy Keyboard Animations", "fancy_ime_animations=0", disableFancyIme) { v -> toggle("IME Animations", { DeveloperOptionsManager.setFancyImeDisabled(context, v) }) { disableFancyIme = v } } }
-        item { ToggleRow("Disable Rotation Suggestions", "show_rotation_suggestions=0", disableRotSuggest) { v -> toggle("Rotation Suggestions", { DeveloperOptionsManager.setRotationSuggestionsDisabled(context, v) }) { disableRotSuggest = v } } }
-        item { ToggleRow("Auto-Rotate Screen", "accelerometer_rotation", autoRotate) { v -> toggle("Auto-Rotate", { DeveloperOptionsManager.setAutoRotation(context, v) }) { autoRotate = v } } }
-        item { ToggleRow("Disable High Volume Warning", "audio_safe_volume_state=1", disableSafeVol) { v -> toggle("Safe Volume", { DeveloperOptionsManager.setHighVolumeWarningDisabled(context, v) }) { disableSafeVol = v } } }
-        item { ToggleRow("Sensors Off (Camera/Mic Privacy)", "sensor_privacy txn 9", sensorsOff) { v -> toggle("Sensors Off", { DeveloperOptionsManager.setSensorsOff(v) }) { sensorsOff = v } } }
+        item { ToggleRow(tr("Depuración USB (ADB)", "USB Debugging (ADB)"), "adb_enabled", adb) { v -> toggle("ADB", { DeveloperOptionsManager.setAdbEnabled(context, v) }) { adb = v } } }
+        item { ToggleRow(tr("Depuración inalámbrica", "Wireless Debugging"), "adb_wifi_enabled", adbWifi) { v -> toggle("ADB Wi-Fi", { DeveloperOptionsManager.setAdbWifiEnabled(context, v) }) { adbWifi = v } } }
+        item { ToggleRow(tr("No conservar actividades", "Don't Keep Activities"), "always_finish_activities", alwaysFinish) { v -> toggle("Activities", { DeveloperOptionsManager.setAlwaysFinishActivities(context, v) }) { alwaysFinish = v } } }
+        item { ToggleRow(tr("Limitar procesos en segundo plano", "Limit Background Processes"), "max_cached_processes=1", bgLimit) { v -> toggle("BG Limit", { DeveloperOptionsManager.setBackgroundProcessLimited(context, v) }) { bgLimit = v } } }
+        item { ToggleRow(tr("Mostrar toques", "Show Touches"), "show_touches", showTouches) { v -> toggle("Touches", { DeveloperOptionsManager.setShowTouches(context, v) }) { showTouches = v } } }
+        item { ToggleRow(tr("Ubicación del puntero", "Pointer Location"), "pointer_location", pointerLoc) { v -> toggle("Pointer", { DeveloperOptionsManager.setPointerLocation(context, v) }) { pointerLoc = v } } }
+        item { ToggleRow(tr("Mostrar límites de diseño", "Show Layout Bounds"), "debug.layout", layoutBounds) { v -> toggle("Layout Bounds", { DeveloperOptionsManager.setLayoutBounds(v) }) { layoutBounds = v } } }
+        item { ToggleRow(tr("Barras de perfil GPU", "GPU Rendering Profile Bars"), "debug.hwui.profile=visual_bars", gpuBars) { v -> toggle("GPU Profile", { DeveloperOptionsManager.setGpuProfiling(v) }) { gpuBars = v } } }
+        item { ToggleRow(tr("Forzar diseño RTL", "Force RTL Layout"), "debug.force_rtl", forceRtl) { v -> toggle("RTL", { DeveloperOptionsManager.setForceRtl(v) }) { forceRtl = v } } }
+        item { ToggleRow(tr("Segundos en el reloj de la barra", "Status Bar Clock Seconds"), "clock_seconds", clockSeconds) { v -> toggle("Clock", { DeveloperOptionsManager.setClockSeconds(context, v) }) { clockSeconds = v } } }
+        item { ToggleRow(tr("Desactivar animaciones del teclado", "Disable Fancy Keyboard Animations"), "fancy_ime_animations=0", disableFancyIme) { v -> toggle("IME", { DeveloperOptionsManager.setFancyImeDisabled(context, v) }) { disableFancyIme = v } } }
+        item { ToggleRow(tr("Desactivar sugerencias de rotación", "Disable Rotation Suggestions"), "show_rotation_suggestions=0", disableRotSuggest) { v -> toggle("Rotation", { DeveloperOptionsManager.setRotationSuggestionsDisabled(context, v) }) { disableRotSuggest = v } } }
+        item { ToggleRow(tr("Rotación automática de pantalla", "Auto-Rotate Screen"), "accelerometer_rotation", autoRotate) { v -> toggle("Auto-Rotate", { DeveloperOptionsManager.setAutoRotation(context, v) }) { autoRotate = v } } }
+        item { ToggleRow(tr("Quitar aviso de volumen alto", "Disable High Volume Warning"), "audio_safe_volume_state=1", disableSafeVol) { v -> toggle("Volume", { DeveloperOptionsManager.setHighVolumeWarningDisabled(context, v) }) { disableSafeVol = v } } }
+        item { ToggleRow(tr("Desactivar sensores (Cámara/Mic)", "Sensors Off (Camera/Mic Privacy)"), "sensor_privacy txn 9", sensorsOff) { v -> toggle("Sensors", { DeveloperOptionsManager.setSensorsOff(v) }) { sensorsOff = v } } }
     }
 }
 
@@ -164,6 +172,7 @@ internal fun ToggleRow(
 fun CompileBoosterScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val es = isSpanishUi()
 
     var filter by remember { mutableStateOf(CompileFilter.SPEED_PROFILE) }
     var force by remember { mutableStateOf(true) }
@@ -188,19 +197,19 @@ fun CompileBoosterScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("ART Compile Booster (dex2oat)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Optimizador ART (dex2oat)", "ART Compile Booster (dex2oat)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         CompileFilter.entries.forEach { f ->
                             FilterChip(
                                 selected = filter == f,
                                 onClick = { filter = f },
-                                label = { Text(f.label) }
+                                label = { Text(f.displayLabel(es)) }
                             )
                         }
                     }
-                    Text(filter.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(filter.displayDesc(es), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Force recompile (-f)")
+                        Text(tr("Forzar recompilación (-f)", "Force recompile (-f)"))
                         Switch(checked = force, onCheckedChange = { force = it })
                     }
                     if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -209,14 +218,26 @@ fun CompileBoosterScreen() {
                         onClick = {
                             scope.launch {
                                 busy = true
-                                statusLog = "Running cmd package compile -m ${filter.value} -a …"
+                                statusLog = AppLocaleManager.tr(
+                                    context,
+                                    "Ejecutando cmd package compile -m ${filter.value} -a …",
+                                    "Running cmd package compile -m ${filter.value} -a …"
+                                )
                                 val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.compileAllApps(filter, force) }
                                 busy = false
-                                statusLog = if (ok) "Completed compiling all packages with ${filter.value}" else "Failed (requires Shizuku/Root)"
+                                statusLog = if (ok) {
+                                    AppLocaleManager.tr(
+                                        context,
+                                        "Compilación completada para todos los paquetes (${filter.value})",
+                                        "Completed compiling all packages with ${filter.value}"
+                                    )
+                                } else {
+                                    AppLocaleManager.tr(context, "Error (requiere Shizuku o Root)", "Failed (requires Shizuku/Root)")
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Compile All Packages (-a)") }
+                    ) { Text(tr("Compilar todos los paquetes (-a)", "Compile All Packages (-a)")) }
 
                     if (statusLog.isNotBlank()) {
                         Text(statusLog, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -230,7 +251,7 @@ fun CompileBoosterScreen() {
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text("Compile specific app…") },
+                placeholder = { Text(tr("Compilar app específica…", "Compile specific app…")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -256,10 +277,15 @@ fun CompileBoosterScreen() {
                                     DeveloperOptionsManager.compileApp(app.packageName, filter, force)
                                 }
                                 busy = false
-                                Toast.makeText(context, if (ok) "Compiled ${app.label}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Compilada ${app.label}", "Compiled ${app.label}")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
-                    ) { Text("Compile") }
+                    ) { Text(tr("Compilar", "Compile")) }
                 }
             }
         }
@@ -288,13 +314,23 @@ fun OptimizerScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Live System Meter & RAM Optimizer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Monitor de sistema y optimizador RAM", "Live System Meter & RAM Optimizer"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     val ramPct = if (metrics.totalRamMb > 0) metrics.usedRamMb.toFloat() / metrics.totalRamMb else 0f
-                    Text("RAM: ${metrics.usedRamMb} MB / ${metrics.totalRamMb} MB (${metrics.availRamMb} MB free)")
+                    Text(
+                        tr(
+                            "RAM: ${metrics.usedRamMb} MB / ${metrics.totalRamMb} MB (${metrics.availRamMb} MB libres)",
+                            "RAM: ${metrics.usedRamMb} MB / ${metrics.totalRamMb} MB (${metrics.availRamMb} MB free)"
+                        )
+                    )
                     LinearProgressIndicator(progress = { ramPct.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                    Text("Display: ${RefreshRateManager.getActiveRate(context).toInt()} Hz · CPU Cores: ${metrics.cpuCoreCount}")
+                    Text(
+                        tr(
+                            "Pantalla: ${RefreshRateManager.getActiveRate(context).toInt()} Hz · Núcleos CPU: ${metrics.cpuCoreCount}",
+                            "Display: ${RefreshRateManager.getActiveRate(context).toInt()} Hz · CPU Cores: ${metrics.cpuCoreCount}"
+                        )
+                    )
                     metrics.maxTempCelsius?.let {
-                        Text("Peak Thermal Sensor: ${String.format("%.1f °C", it)}")
+                        Text(tr("Sensor térmico máx: ${String.format("%.1f °C", it)}", "Peak Thermal Sensor: ${String.format("%.1f °C", it)}"))
                     }
                     val freqLine = metrics.cpuFreqsMhz.mapIndexed { i, mhz -> "C$i:${mhz}MHz" }.joinToString("  ")
                     Text(freqLine, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -305,11 +341,16 @@ fun OptimizerScreen() {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { MemoryBooster.boost() }
                                     metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
-                                    Toast.makeText(context, if (ok) "RAM Boosted (am kill-all + trim caches)" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "RAM liberada (am kill-all + cachés)", "RAM Boosted (am kill-all + trim caches)")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Boost RAM Now") }
+                        ) { Text(tr("Liberar RAM ahora", "Boost RAM Now")) }
                     }
                 }
             }
@@ -324,8 +365,15 @@ fun OptimizerScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Floating FPS / RAM / CPU Overlay", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("Displays live refresh rate, RAM, CPU MHz and temperature over all apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Ventana flotante FPS / RAM / CPU", "Floating FPS / RAM / CPU Overlay"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                tr(
+                                    "Muestra Hz en tiempo real, RAM, MHz de CPU y temperatura sobre otras apps.",
+                                    "Displays live refresh rate, RAM, CPU MHz and temperature over all apps."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(
                             checked = overlayActive,
@@ -336,7 +384,11 @@ fun OptimizerScreen() {
                                         Uri.parse("package:${context.packageName}")
                                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     context.startActivity(intent)
-                                    Toast.makeText(context, "Grant Display Over Other Apps permission first", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(
+                                        context,
+                                        AppLocaleManager.tr(context, "Concede primero el permiso de mostrar sobre otras apps", "Grant Display Over Other Apps permission first"),
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 } else {
                                     val svc = Intent(context, FpsOverlayService::class.java)
                                     if (wantOn) {
@@ -383,10 +435,15 @@ fun GameModeScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Game Mode", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(tr("Modo Juego", "Game Mode"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
-                                if (active) "Active — Max Hz, 96MB Texture Cache, BG Limit, Sync Off, RAM Boosted"
-                                else "Inactive — Restores previous refresh rate, HWUI cache, sync & BG limit when off",
+                                if (active) tr(
+                                    "Activo — Máximos Hz, caché de texturas 96 MB, límite en segundo plano, sincronización desactivada y RAM liberada",
+                                    "Active — Max Hz, 96MB Texture Cache, BG Limit, Sync Off, RAM Boosted"
+                                ) else tr(
+                                    "Inactivo — Restaura los Hz, caché HWUI, sincronización y procesos previos al desactivarlo",
+                                    "Inactive — Restores previous refresh rate, HWUI cache, sync & BG limit when off"
+                                ),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -410,11 +467,11 @@ fun GameModeScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Protected / Excluded Apps during Game Mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Apps protegidas / excluidas en Modo Juego", "Protected / Excluded Apps during Game Mode"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = pkgInput,
                         onValueChange = { pkgInput = it },
-                        label = { Text("Package name (e.g. com.discord)") },
+                        label = { Text(tr("Nombre del paquete (ej. com.discord)", "Package name (e.g. com.discord)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -426,7 +483,7 @@ fun GameModeScreen() {
                             exclusions = next
                             pkgInput = ""
                         }
-                    ) { Text("Add Exclusion") }
+                    ) { Text(tr("Agregar exclusión", "Add Exclusion")) }
                 }
             }
         }
@@ -443,7 +500,7 @@ fun GameModeScreen() {
                         val next = exclusions - pkg
                         GameModeController.setExcludedPackages(context, next)
                         exclusions = next
-                    }) { Text("Remove") }
+                    }) { Text(tr("Quitar", "Remove")) }
                 }
             }
         }
@@ -482,24 +539,30 @@ fun GraphicsHwuiScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("HWUI / Skia Renderer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Renderizador HWUI / Skia", "HWUI / Skia Renderer"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HwuiTweaksManager.rendererOptions.forEach { (key, label) ->
+                            val displayLabel = if (key == "default") tr("Por defecto", "System Default") else label
                             FilterChip(
                                 selected = renderer == key,
                                 onClick = {
                                     scope.launch {
                                         val ok = withContext(Dispatchers.IO) { HwuiTweaksManager.setRenderer(key) }
                                         if (ok) renderer = key
-                                        Toast.makeText(context, if (ok) "Renderer: $label" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Renderizador: $displayLabel", "Renderer: $label")
+                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 },
-                                label = { Text(label) }
+                                label = { Text(displayLabel) }
                             )
                         }
                     }
 
-                    Text("Texture Cache Size (MB)", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Tamaño de caché de texturas (MB)", "Texture Cache Size (MB)"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HwuiTweaksManager.textureCacheOptions.forEach { mb ->
                             FilterChip(
@@ -508,10 +571,18 @@ fun GraphicsHwuiScreen() {
                                     scope.launch {
                                         val ok = withContext(Dispatchers.IO) { HwuiTweaksManager.setTextureCacheSize(mb) }
                                         if (ok) texCache = mb
-                                        Toast.makeText(context, if (ok) "Texture cache: ${if (mb == 0) "Default" else "${mb}MB"}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(
+                                                context,
+                                                "Caché de texturas: ${if (mb == 0) "Por defecto" else "${mb}MB"}",
+                                                "Texture cache: ${if (mb == 0) "Default" else "${mb}MB"}"
+                                            ) else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 },
-                                label = { Text(if (mb == 0) "Default" else "${mb} MB") }
+                                label = { Text(if (mb == 0) tr("Por defecto", "Default") else "${mb} MB") }
                             )
                         }
                     }
@@ -520,24 +591,33 @@ fun GraphicsHwuiScreen() {
                         scope.launch {
                             withContext(Dispatchers.IO) { HwuiTweaksManager.resetAll(context) }
                             renderer = "default"; texCache = 0; dirtyRegions = false; overdraw = false; hwOverlaysOff = false
-                            Toast.makeText(context, "HWUI tweaks reset", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, AppLocaleManager.tr(context, "Ajustes HWUI restablecidos", "HWUI tweaks reset"), Toast.LENGTH_SHORT).show()
                         }
-                    }) { Text("Reset All HWUI Tweaks") }
+                    }) { Text(tr("Restablecer ajustes HWUI", "Reset All HWUI Tweaks")) }
                 }
             }
         }
 
         item {
-            ToggleRow("Disable HW Overlays", "SurfaceFlinger txn 1008 (always use GPU compositing)", hwOverlaysOff) { v ->
+            ToggleRow(
+                tr("Desactivar superposiciones HW", "Disable HW Overlays"),
+                tr("SurfaceFlinger txn 1008 (usar siempre composición GPU)", "SurfaceFlinger txn 1008 (always use GPU compositing)"),
+                hwOverlaysOff
+            ) { v ->
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { HwuiTweaksManager.setHwOverlaysDisabled(context, v) }
                     if (ok) hwOverlaysOff = v
-                    Toast.makeText(context, if (ok) "HW Overlays updated" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        if (ok) AppLocaleManager.tr(context, "Superposiciones HW actualizadas", "HW Overlays updated")
+                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
         item {
-            ToggleRow("Show GPU Dirty Regions", "debug.hwui.show_dirty_regions", dirtyRegions) { v ->
+            ToggleRow(tr("Mostrar regiones sucias de GPU", "Show GPU Dirty Regions"), "debug.hwui.show_dirty_regions", dirtyRegions) { v ->
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { HwuiTweaksManager.setDirtyRegions(v) }
                     if (ok) dirtyRegions = v
@@ -545,7 +625,7 @@ fun GraphicsHwuiScreen() {
             }
         }
         item {
-            ToggleRow("Debug GPU Overdraw", "debug.hwui.overdraw=show", overdraw) { v ->
+            ToggleRow(tr("Depurar sobredibujado GPU", "Debug GPU Overdraw"), "debug.hwui.overdraw=show", overdraw) { v ->
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { HwuiTweaksManager.setOverdrawDebug(v) }
                     if (ok) overdraw = v
@@ -556,11 +636,11 @@ fun GraphicsHwuiScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Graphics API Override (ANGLE vs Native)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Forzar driver gráfico (ANGLE vs Nativo)", "Graphics API Override (ANGLE vs Native)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = anglePkg,
                         onValueChange = { anglePkg = it },
-                        label = { Text("Target package name") },
+                        label = { Text(tr("Nombre del paquete objetivo", "Target package name")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -581,16 +661,21 @@ fun GraphicsHwuiScreen() {
                                         angleMap = DeveloperOptionsManager.getAngleDriverSelections(context)
                                         anglePkg = ""
                                     }
-                                    Toast.makeText(context, if (ok) "Graphics driver updated" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Driver gráfico actualizado", "Graphics driver updated")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             }
-                        ) { Text("Set Driver") }
+                        ) { Text(tr("Aplicar driver", "Set Driver")) }
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.clearAngleDriverSelections(context) }
                                 if (ok) angleMap = emptyMap()
                             }
-                        }) { Text("Clear All") }
+                        }) { Text(tr("Limpiar todo", "Clear All")) }
                     }
                     angleMap.forEach { (p, d) ->
                         Text("• $p → $d", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -625,10 +710,13 @@ fun AppThreadingScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("CPU Topology Clusters", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Topología de clústeres CPU", "CPU Topology Clusters"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     clusters.forEach { c ->
                         Text(
-                            "${c.name}: cores ${c.cores.joinToString(",")} (max ${c.maxFreqMhz} MHz)",
+                            tr(
+                                "${c.name}: núcleos ${c.cores.joinToString(",")} (máx ${c.maxFreqMhz} MHz)",
+                                "${c.name}: cores ${c.cores.joinToString(",")} (max ${c.maxFreqMhz} MHz)"
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace
                         )
@@ -642,7 +730,7 @@ fun AppThreadingScreen() {
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text("Filter running processes…") },
+                placeholder = { Text(tr("Filtrar procesos en ejecución…", "Filter running processes…")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -658,16 +746,26 @@ fun AppThreadingScreen() {
                             OutlinedButton(onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { AppThreadingManager.setAffinity(proc.pid, big.cores) }
-                                    Toast.makeText(context, if (ok) "Pinned to ${big.name}" else "Requires Root/Shizuku", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Fijado a ${big.name}", "Pinned to ${big.name}")
+                                        else AppLocaleManager.tr(context, "Requiere Root o Shizuku", "Requires Root/Shizuku"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                            }) { Text("Pin Big Cores") }
+                            }) { Text(tr("Fijar núcleos grandes", "Pin Big Cores")) }
                         }
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { AppThreadingManager.setPriority(proc.pid, -10) }
-                                Toast.makeText(context, if (ok) "Priority boosted (-10)" else "Requires Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Prioridad aumentada (-10)", "Priority boosted (-10)")
+                                    else AppLocaleManager.tr(context, "Requiere Root", "Requires Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }) { Text("High Priority") }
+                        }) { Text(tr("Alta prioridad", "High Priority")) }
                     }
                 }
             }

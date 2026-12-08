@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.ActivityEntry
 import dev.anjelojcr.slimdroid.tools.ActivityLauncherManager
 import dev.anjelojcr.slimdroid.tools.ApkExtractorManager
@@ -92,7 +94,7 @@ fun ApkExtractorScreen() {
                     value = query,
                     onValueChange = { query = it },
                     leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    placeholder = { Text("Search apps to extract…") },
+                    placeholder = { Text(tr("Buscar apps para extraer…", "Search apps to extract…")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -100,7 +102,7 @@ fun ApkExtractorScreen() {
                     FilterChip(
                         selected = showSystem,
                         onClick = { showSystem = !showSystem },
-                        label = { Text("Show System Apps") }
+                        label = { Text(tr("Mostrar apps del sistema", "Show System Apps")) }
                     )
                     Text("${filtered.size} apps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -131,13 +133,14 @@ fun ApkExtractorScreen() {
                                 busy = false
                                 Toast.makeText(
                                     context,
-                                    if (path != null) "Extracted to $path" else "Extraction failed",
+                                    if (path != null) AppLocaleManager.tr(context, "Extraído en $path", "Extracted to $path")
+                                    else AppLocaleManager.tr(context, "Error al extraer", "Extraction failed"),
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
                         }
                     ) {
-                        Icon(Icons.Filled.Download, contentDescription = "Extract")
+                        Icon(Icons.Filled.Download, contentDescription = tr("Extraer", "Extract"))
                     }
                 }
             }
@@ -172,9 +175,12 @@ fun ApkInstallerScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Shell APK / Split APKS Installer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Instalador APK / Split APKS por Shell", "Shell APK / Split APKS Installer"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Silent install single .apk or split .apks/.zip bundles using pm install-create/write/commit via Shizuku or Root.",
+                        tr(
+                            "Instala en silencio archivos .apk o paquetes divididos .apks/.zip mediante pm install-create/write/commit usando Shizuku o Root.",
+                            "Silent install single .apk or split .apks/.zip bundles using pm install-create/write/commit via Shizuku or Root."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -182,13 +188,16 @@ fun ApkInstallerScreen() {
                         onClick = { picker.launch(arrayOf("*/*")) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (selectedUris.isEmpty()) "Select .apk / .apks / .zip File(s)" else "${selectedUris.size} file(s) selected")
+                        Text(
+                            if (selectedUris.isEmpty()) tr("Seleccionar archivo(s) .apk / .apks / .zip", "Select .apk / .apks / .zip File(s)")
+                            else tr("${selectedUris.size} archivo(s) seleccionado(s)", "${selectedUris.size} file(s) selected")
+                        )
                     }
 
-                    OptionCheck("Replace existing app (-r)", replace) { replace = it }
-                    OptionCheck("Allow version downgrade (-d)", downgrade) { downgrade = it }
-                    OptionCheck("Grant all runtime permissions (-g)", grantAll) { grantAll = it }
-                    OptionCheck("Bypass low targetSdk block (Android 14+)", bypassLowSdk) { bypassLowSdk = it }
+                    OptionCheck(tr("Reemplazar app existente (-r)", "Replace existing app (-r)"), replace) { replace = it }
+                    OptionCheck(tr("Permitir bajar de versión (-d)", "Allow version downgrade (-d)"), downgrade) { downgrade = it }
+                    OptionCheck(tr("Conceder todos los permisos (-g)", "Grant all runtime permissions (-g)"), grantAll) { grantAll = it }
+                    OptionCheck(tr("Omitir bloqueo de targetSdk antiguo (Android 14+)", "Bypass low targetSdk block (Android 14+)"), bypassLowSdk) { bypassLowSdk = it }
 
                     if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
@@ -197,7 +206,7 @@ fun ApkInstallerScreen() {
                         onClick = {
                             scope.launch {
                                 busy = true
-                                log = "Staging and installing via pm session…"
+                                log = AppLocaleManager.tr(context, "Preparando e instalando sesión pm…", "Staging and installing via pm session…")
                                 val outcome = withContext(Dispatchers.IO) {
                                     ShellApkInstaller.installFromUris(
                                         context,
@@ -210,7 +219,7 @@ fun ApkInstallerScreen() {
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Install Silently") }
+                    ) { Text(tr("Instalar en silencio", "Install Silently")) }
 
                     if (log.isNotBlank()) {
                         Text(log, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -262,14 +271,22 @@ fun PermissionsScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("$revokedCount revoked permission(s)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(
+                            tr("$revokedCount permiso(s) revocado(s)", "$revokedCount revoked permission(s)"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val count = withContext(Dispatchers.IO) { PermissionsManager.regrantAllRevoked(context) }
                                 revokedCount = PermissionsManager.getRevokedRecords(context).size
-                                Toast.makeText(context, "Re-granted $count permission(s)", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    AppLocaleManager.tr(context, "Se reconcedieron $count permiso(s)", "Re-granted $count permission(s)"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }) { Text("Re-grant All") }
+                        }) { Text(tr("Reconceder todo", "Re-grant All")) }
                     }
                 }
             }
@@ -280,7 +297,7 @@ fun PermissionsScreen() {
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text("Search app to manage runtime permissions…") },
+                placeholder = { Text(tr("Buscar app para gestionar permisos…", "Search app to manage runtime permissions…")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -307,12 +324,17 @@ fun PermissionsScreen() {
                     Column(Modifier.weight(1f)) {
                         Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (autoRevoke) StatusPill("Auto-revoke on exit", StatusTone.WARNING)
+                        if (autoRevoke) StatusPill(tr("Autorevocar al salir", "Auto-revoke on exit"), StatusTone.WARNING)
                     }
                     TextButton(onClick = {
                         PermissionsManager.setAutoDisablePackage(context, app.packageName, !autoRevoke)
                         autoDisableSet = PermissionsManager.getAutoDisablePackages(context)
-                    }) { Text(if (autoRevoke) "Unwatch" else "Auto-Revoke") }
+                    }) {
+                        Text(
+                            if (autoRevoke) tr("Dejar de vigilar", "Unwatch")
+                            else tr("Autorevocar", "Auto-Revoke")
+                        )
+                    }
                 }
             }
         }
@@ -324,7 +346,7 @@ fun PermissionsScreen() {
             title = { Text(app.label) },
             text = {
                 if (perms.isEmpty()) {
-                    Text("No dangerous runtime permissions requested.")
+                    Text(tr("No solicita permisos peligrosos en tiempo de ejecución.", "No dangerous runtime permissions requested."))
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(perms, key = { it.name }) { p ->
@@ -347,7 +369,7 @@ fun PermissionsScreen() {
                                                 }
                                                 revokedCount = PermissionsManager.getRevokedRecords(context).size
                                             } else {
-                                                Toast.makeText(context, "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"), Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     }
@@ -357,7 +379,7 @@ fun PermissionsScreen() {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { inspectingApp = null }) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { inspectingApp = null }) { Text(tr("Cerrar", "Close")) } }
         )
     }
 }
@@ -391,30 +413,38 @@ fun AutoForceStopScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Force-Stop & Close-Apps Manager", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Gestor de cierre y detención forzada", "Force-Stop & Close-Apps Manager"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
                                 scope.launch {
                                     val c = withContext(Dispatchers.IO) { AutoForceStopManager.forceStopTargets(context) }
-                                    Toast.makeText(context, "Force-stopped $c tracked app(s)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        AppLocaleManager.tr(context, "Se detuvieron $c app(s) marcadas", "Force-stopped $c tracked app(s)"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Stop Tracked (${targets.size})") }
+                        ) { Text(tr("Detener (${targets.size})", "Stop Tracked (${targets.size})")) }
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
                                     val c = withContext(Dispatchers.IO) { AutoForceStopManager.closeNonExcludedUserApps(context) }
-                                    Toast.makeText(context, "Closed $c user app(s)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        AppLocaleManager.tr(context, "Se cerraron $c app(s) de usuario", "Closed $c user app(s)"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Close All Others") }
+                        ) { Text(tr("Cerrar el resto", "Close All Others")) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !showExclusionsTab, onClick = { showExclusionsTab = false }, label = { Text("Auto-Stop List") })
-                        FilterChip(selected = showExclusionsTab, onClick = { showExclusionsTab = true }, label = { Text("Close Exclusions (${exclusions.size})") })
+                        FilterChip(selected = !showExclusionsTab, onClick = { showExclusionsTab = false }, label = { Text(tr("Lista Auto-Stop", "Auto-Stop List")) })
+                        FilterChip(selected = showExclusionsTab, onClick = { showExclusionsTab = true }, label = { Text(tr("Exclusiones (${exclusions.size})", "Close Exclusions (${exclusions.size})")) })
                     }
                 }
             }
@@ -425,7 +455,7 @@ fun AutoForceStopScreen() {
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text("Search user apps…") },
+                placeholder = { Text(tr("Buscar apps de usuario…", "Search user apps…")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -446,9 +476,14 @@ fun AutoForceStopScreen() {
                     TextButton(onClick = {
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.forceStopApp(app.packageName) }
-                            Toast.makeText(context, if (ok) "Stopped ${app.label}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (ok) AppLocaleManager.tr(context, "Detenida ${app.label}", "Stopped ${app.label}")
+                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
-                    }) { Text("Stop") }
+                    }) { Text(tr("Detener", "Stop")) }
                     Checkbox(
                         checked = checked,
                         onCheckedChange = { v ->
@@ -495,7 +530,7 @@ fun ActivityLauncherScreen() {
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text("Search any app to inspect & launch activities…") },
+                placeholder = { Text(tr("Buscar app para explorar y abrir actividades…", "Search any app to inspect & launch activities…")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -524,7 +559,7 @@ fun ActivityLauncherScreen() {
     selectedApp?.let { app ->
         AlertDialog(
             onDismissRequest = { selectedApp = null },
-            title = { Text("${app.label} Activities (${activities.size})") },
+            title = { Text(tr("Actividades de ${app.label} (${activities.size})", "${app.label} Activities (${activities.size})")) },
             text = {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(activities, key = { it.className }) { act ->
@@ -536,7 +571,7 @@ fun ActivityLauncherScreen() {
                             Column(Modifier.weight(1f)) {
                                 Text(act.className.substringAfterLast('.'), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                                 Text(
-                                    if (act.exported) "Exported" else "Hidden (Shizuku/Root)",
+                                    if (act.exported) tr("Exportada", "Exported") else tr("Oculta (Shizuku/Root)", "Hidden (Shizuku/Root)"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (act.exported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                 )
@@ -544,14 +579,14 @@ fun ActivityLauncherScreen() {
                             IconButton(onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { ActivityLauncherManager.launchActivity(context, act) }
-                                    if (!ok) Toast.makeText(context, "Unable to launch activity", Toast.LENGTH_SHORT).show()
+                                    if (!ok) Toast.makeText(context, AppLocaleManager.tr(context, "No se pudo abrir la actividad", "Unable to launch activity"), Toast.LENGTH_SHORT).show()
                                 }
-                            }) { Icon(Icons.Filled.PlayArrow, contentDescription = "Launch") }
+                            }) { Icon(Icons.Filled.PlayArrow, contentDescription = tr("Abrir", "Launch")) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedApp = null }) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { selectedApp = null }) { Text(tr("Cerrar", "Close")) } }
         )
     }
 }

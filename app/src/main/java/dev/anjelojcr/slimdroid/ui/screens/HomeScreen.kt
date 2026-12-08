@@ -50,8 +50,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AnimationPreset
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.core.WidthPreset
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.AlwaysOnDisplayManager
 import dev.anjelojcr.slimdroid.tools.CaffeineManager
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
@@ -88,8 +90,15 @@ fun HomeDashboardScreen() {
             val ok = withContext(Dispatchers.IO) { SystemSettingsManager.applyAllScales(context, w, t, a) }
             Toast.makeText(
                 context,
-                if (ok) "Applied scales: ${fmt(w)}x / ${fmt(t)}x / ${fmt(a)}x"
-                else "Requires Shizuku, Root, or WRITE_SECURE_SETTINGS",
+                if (ok) AppLocaleManager.tr(
+                    context,
+                    "Escalas aplicadas: ${fmt(w)}x / ${fmt(t)}x / ${fmt(a)}x",
+                    "Applied scales: ${fmt(w)}x / ${fmt(t)}x / ${fmt(a)}x"
+                ) else AppLocaleManager.tr(
+                    context,
+                    "Requiere Shizuku, Root o WRITE_SECURE_SETTINGS",
+                    "Requires Shizuku, Root, or WRITE_SECURE_SETTINGS"
+                ),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -110,7 +119,7 @@ fun HomeDashboardScreen() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Quick Controls",
+                        text = tr("Controles rápidos", "Quick Controls"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -121,7 +130,12 @@ fun HomeDashboardScreen() {
                         FilterChip(
                             selected = caffeineActive,
                             onClick = { caffeineActive = CaffeineManager.toggle(context) },
-                            label = { Text(if (caffeineActive) "Caffeine ON" else "Caffeine") },
+                            label = {
+                                Text(
+                                    if (caffeineActive) tr("Cafeína ACTIVA", "Caffeine ON")
+                                    else tr("Cafeína", "Caffeine")
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Filled.Coffee, null, Modifier.size(16.dp)) }
                         )
                         FilterChip(
@@ -131,7 +145,15 @@ fun HomeDashboardScreen() {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { AlwaysOnDisplayManager.setEnabled(context, next) }
                                     if (ok) aodEnabled = next
-                                    Toast.makeText(context, if (ok) "AOD ${if (next) "enabled" else "disabled"}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(
+                                            context,
+                                            "AOD ${if (next) "activado" else "desactivado"}",
+                                            "AOD ${if (next) "enabled" else "disabled"}"
+                                        ) else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             label = { Text("AOD") },
@@ -141,20 +163,30 @@ fun HomeDashboardScreen() {
                             onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { MemoryBooster.boost() }
-                                    Toast.makeText(context, if (ok) "RAM boosted & caches trimmed" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "RAM liberada y cachés limpiadas", "RAM boosted & caches trimmed")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
-                            label = { Text("Boost RAM") },
+                            label = { Text(tr("Liberar RAM", "Boost RAM")) },
                             leadingIcon = { Icon(Icons.Filled.Bolt, null, Modifier.size(16.dp)) }
                         )
                         AssistChip(
                             onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.restartSystemUi() }
-                                    Toast.makeText(context, if (ok) "Restarting SystemUI…" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Reiniciando SystemUI…", "Restarting SystemUI…")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
-                            label = { Text("Restart SystemUI") },
+                            label = { Text(tr("Reiniciar SystemUI", "Restart SystemUI")) },
                             leadingIcon = { Icon(Icons.Filled.RestartAlt, null, Modifier.size(16.dp)) }
                         )
                     }
@@ -175,12 +207,12 @@ fun HomeDashboardScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Animation Scales",
+                            text = tr("Escalas de animación", "Animation Scales"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         TextButton(onClick = { applyScales(1f, 1f, 1f) }) {
-                            Text("Reset 1.0x")
+                            Text(tr("Restablecer 1.0x", "Reset 1.0x"))
                         }
                     }
 
@@ -197,9 +229,9 @@ fun HomeDashboardScreen() {
                         }
                     }
 
-                    ScaleSliderRow("Window Animation", windowScale) { windowScale = it }
-                    ScaleSliderRow("Transition Animation", transitionScale) { transitionScale = it }
-                    ScaleSliderRow("Animator Duration", animatorScale) { animatorScale = it }
+                    ScaleSliderRow(tr("Animación de ventana", "Window Animation"), windowScale) { windowScale = it }
+                    ScaleSliderRow(tr("Animación de transición", "Transition Animation"), transitionScale) { transitionScale = it }
+                    ScaleSliderRow(tr("Duración del animador", "Animator Duration"), animatorScale) { animatorScale = it }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -209,17 +241,17 @@ fun HomeDashboardScreen() {
                             onClick = { applyScales(windowScale, transitionScale, animatorScale) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Apply Scales")
+                            Text(tr("Aplicar escalas", "Apply Scales"))
                         }
                         OutlinedButton(onClick = { showSaveAnimDialog = true }) {
                             Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Save Preset")
+                            Text(tr("Guardar", "Save Preset"))
                         }
                     }
 
                     Text(
-                        text = "Saved Presets",
+                        text = tr("Presets guardados", "Saved Presets"),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -239,12 +271,12 @@ fun HomeDashboardScreen() {
                             }
                             TextButton(onClick = {
                                 applyScales(preset.windowScale, preset.transitionScale, preset.animatorScale)
-                            }) { Text("Apply") }
+                            }) { Text(tr("Aplicar", "Apply")) }
                             IconButton(onClick = {
                                 animPresets = animPresets.filterNot { it.id == preset.id }
                                 SystemSettingsManager.saveAnimationPresets(context, animPresets)
                             }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Delete"), modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -267,12 +299,15 @@ fun HomeDashboardScreen() {
                     ) {
                         Column {
                             Text(
-                                text = "Display Width (DPI)",
+                                text = tr("Ancho de pantalla (DPI)", "Display Width (DPI)"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Current: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi",
+                                text = tr(
+                                    "Actual: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi",
+                                    "Current: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi"
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -280,12 +315,17 @@ fun HomeDashboardScreen() {
                         TextButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { SystemSettingsManager.resetDensity() }
-                                Toast.makeText(context, if (ok) "Display density reset" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Densidad de pantalla restablecida", "Display density reset")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }) {
                             Icon(Icons.Filled.Refresh, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Reset")
+                            Text(tr("Restablecer", "Reset"))
                         }
                     }
 
@@ -303,7 +343,7 @@ fun HomeDashboardScreen() {
                                     }
                                 }
                             },
-                            label = { Text("Smallest Width (320–1024 dp)") },
+                            label = { Text(tr("Ancho mínimo (320–1024 dp)", "Smallest Width (320–1024 dp)")) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -313,10 +353,15 @@ fun HomeDashboardScreen() {
                                 ?: widthDp
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { SystemSettingsManager.applySmallestWidth(context, target) }
-                                Toast.makeText(context, if (ok) "Applied ${target}dp" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Aplicado ${target}dp", "Applied ${target}dp")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }) {
-                            Text("Apply")
+                            Text(tr("Aplicar", "Apply"))
                         }
                     }
 
@@ -342,7 +387,12 @@ fun HomeDashboardScreen() {
                                         val ok = withContext(Dispatchers.IO) {
                                             SystemSettingsManager.applySmallestWidth(context, preset.smallestWidthDp)
                                         }
-                                        Toast.makeText(context, if (ok) "Applied ${preset.name}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Aplicado ${preset.name}", "Applied ${preset.name}")
+                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 },
                                 label = { Text(preset.name) }
@@ -350,7 +400,7 @@ fun HomeDashboardScreen() {
                         }
                         AssistChip(
                             onClick = { showSaveWidthDialog = true },
-                            label = { Text("+ Save") }
+                            label = { Text(tr("+ Guardar", "+ Save")) }
                         )
                     }
                 }
@@ -362,12 +412,12 @@ fun HomeDashboardScreen() {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showSaveAnimDialog = false },
-            title = { Text("Save Animation Preset") },
+            title = { Text(tr("Guardar preset de animación", "Save Animation Preset")) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Preset name") },
+                    label = { Text(tr("Nombre del preset", "Preset name")) },
                     singleLine = true
                 )
             },
@@ -386,9 +436,9 @@ fun HomeDashboardScreen() {
                         SystemSettingsManager.saveAnimationPresets(context, next)
                         showSaveAnimDialog = false
                     }
-                ) { Text("Save") }
+                ) { Text(tr("Guardar", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { showSaveAnimDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showSaveAnimDialog = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
     }
 
@@ -396,12 +446,12 @@ fun HomeDashboardScreen() {
         var name by remember { mutableStateOf("${widthDp}dp") }
         AlertDialog(
             onDismissRequest = { showSaveWidthDialog = false },
-            title = { Text("Save Width Preset") },
+            title = { Text(tr("Guardar preset de ancho", "Save Width Preset")) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Preset label") },
+                    label = { Text(tr("Etiqueta del preset", "Preset label")) },
                     singleLine = true
                 )
             },
@@ -418,9 +468,9 @@ fun HomeDashboardScreen() {
                         SystemSettingsManager.saveWidthPresets(context, next)
                         showSaveWidthDialog = false
                     }
-                ) { Text("Save") }
+                ) { Text(tr("Guardar", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { showSaveWidthDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showSaveWidthDialog = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
     }
 }

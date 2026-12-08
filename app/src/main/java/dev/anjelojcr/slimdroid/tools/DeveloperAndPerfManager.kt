@@ -9,13 +9,58 @@ import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import org.json.JSONArray
 import java.io.File
 
-enum class CompileFilter(val value: String, val label: String, val description: String) {
-    SPEED_PROFILE("speed-profile", "Speed Profile", "Balanced AOT compilation using runtime profiles"),
-    SPEED("speed", "Speed (Full AOT)", "Maximum execution speed, larger storage footprint"),
-    EVERYTHING("everything", "Everything", "Compile all methods aggressively"),
-    QUICKEN("quicken", "Quicken", "Fast light optimization"),
-    VERIFY("verify", "Verify", "Minimal dex verification"),
-    RESET("reset", "Reset", "Clear compiled artifacts back to default")
+enum class CompileFilter(
+    val value: String,
+    val label: String,
+    val description: String,
+    val labelEs: String,
+    val descriptionEs: String
+) {
+    SPEED_PROFILE(
+        "speed-profile",
+        "Speed Profile",
+        "Balanced AOT compilation using runtime profiles",
+        "Perfil rápido",
+        "Compilación AOT equilibrada usando perfiles de uso"
+    ),
+    SPEED(
+        "speed",
+        "Speed (Full AOT)",
+        "Maximum execution speed, larger storage footprint",
+        "Velocidad (AOT completo)",
+        "Máxima velocidad de ejecución, ocupa más almacenamiento"
+    ),
+    EVERYTHING(
+        "everything",
+        "Everything",
+        "Compile all methods aggressively",
+        "Todo (Agresivo)",
+        "Compila todos los métodos de forma agresiva"
+    ),
+    QUICKEN(
+        "quicken",
+        "Quicken",
+        "Fast light optimization",
+        "Rápido (Ligero)",
+        "Optimización rápida y ligera"
+    ),
+    VERIFY(
+        "verify",
+        "Verify",
+        "Minimal dex verification",
+        "Verificar",
+        "Verificación DEX mínima"
+    ),
+    RESET(
+        "reset",
+        "Reset",
+        "Clear compiled artifacts back to default",
+        "Restablecer",
+        "Limpia los artefactos compilados al estado de fábrica"
+    );
+
+    fun displayLabel(es: Boolean): String = if (es) labelEs else label
+    fun displayDesc(es: Boolean): String = if (es) descriptionEs else description
 }
 
 object DeveloperOptionsManager {

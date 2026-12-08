@@ -181,4 +181,16 @@
     <string name="updater_silent_failed">Silent install failed. Launching standard Android installer…</string>
     <string name="updater_silent_success">Update installed successfully.</string>
     <string name="updater_installer_error">Could not launch the Android package installer.</string>
+
+    <!-- Quick Settings Tiles -->
+    <string name="tile_caffeine">Caffeine</string>
+    <string name="tile_aod">Always-On Display</string>
+    <string name="tile_game_mode">Game Mode</string>
+    <string name="tile_restart_sysui">Restart SystemUI</string>
+    <string name="tile_screenshot">Screenshot</string>
+    <string name="tile_sound_mode">Sound Mode</string>
+    <string name="tile_animation">Animation Preset</string>
+    <string name="tile_width">Display Width</string>
+    <string name="tile_profile">System Profile</string>
+    <string name="tile_terminal">Quick Shell</string>
 </resources>

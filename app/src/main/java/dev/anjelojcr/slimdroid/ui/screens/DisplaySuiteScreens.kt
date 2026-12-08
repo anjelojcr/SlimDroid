@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
+import dev.anjelojcr.slimdroid.core.isSpanishUi
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.MonetPaletteStyle
 import dev.anjelojcr.slimdroid.tools.PerAppWidthManager
 import dev.anjelojcr.slimdroid.tools.RefreshRateManager
@@ -80,14 +83,17 @@ fun RefreshRateScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Display Refresh Rate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Tasa de refresco de pantalla", "Display Refresh Rate"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Active: ${activeRate.toInt()} Hz · Min: ${minRate?.toInt() ?: "Auto"} · Peak: ${peakRate?.toInt() ?: "Auto"}",
+                        tr(
+                            "Activa: ${activeRate.toInt()} Hz · Mín: ${minRate?.toInt() ?: "Auto"} · Máx: ${peakRate?.toInt() ?: "Auto"}",
+                            "Active: ${activeRate.toInt()} Hz · Min: ${minRate?.toInt() ?: "Auto"} · Peak: ${peakRate?.toInt() ?: "Auto"}"
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Text("Lock Both (Min & Peak)", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Fijar ambos (Mín y Máx)", "Lock Both (Min & Peak)"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         supported.forEach { hz ->
                             FilterChip(
@@ -99,7 +105,12 @@ fun RefreshRateScreen() {
                                             minRate = hz; peakRate = hz
                                             activeRate = RefreshRateManager.getActiveRate(context)
                                         }
-                                        Toast.makeText(context, if (ok) "Locked to ${hz.toInt()} Hz" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Fijado a ${hz.toInt()} Hz", "Locked to ${hz.toInt()} Hz")
+                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 },
                                 label = { Text("${hz.toInt()} Hz") }
@@ -111,9 +122,14 @@ fun RefreshRateScreen() {
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { RefreshRateManager.resetRates(context) }
                             if (ok) { minRate = null; peakRate = null }
-                            Toast.makeText(context, if (ok) "Reset to Adaptive" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (ok) AppLocaleManager.tr(context, "Restablecido a modo adaptativo", "Reset to Adaptive")
+                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
-                    }) { Text("Reset to Adaptive") }
+                    }) { Text(tr("Restablecer a adaptativo", "Reset to Adaptive")) }
                 }
             }
         }
@@ -121,16 +137,19 @@ fun RefreshRateScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Per-App Refresh Rate Rules", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Reglas de Hz por aplicación", "Per-App Refresh Rate Rules"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Applied automatically when Auto-Actions Foreground Watcher is active.",
+                        tr(
+                            "Se aplica automáticamente cuando el Monitor de acciones en primer plano está activo.",
+                            "Applied automatically when Auto-Actions Foreground Watcher is active."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = pkgInput,
                         onValueChange = { pkgInput = it },
-                        label = { Text("Package name (e.g. com.google.android.youtube)") },
+                        label = { Text(tr("Nombre del paquete (ej. com.google.android.youtube)", "Package name (e.g. com.google.android.youtube)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -150,7 +169,7 @@ fun RefreshRateScreen() {
                             perAppRules = RefreshRateManager.getPerAppRules(context)
                             pkgInput = ""
                         }
-                    ) { Text("Add Rule") }
+                    ) { Text(tr("Agregar regla", "Add Rule")) }
                 }
             }
         }
@@ -169,7 +188,7 @@ fun RefreshRateScreen() {
                     IconButton(onClick = {
                         RefreshRateManager.setPerAppRule(context, pkg, null)
                         perAppRules = RefreshRateManager.getPerAppRules(context)
-                    }) { Icon(Icons.Filled.Delete, contentDescription = "Remove") }
+                    }) { Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Remove")) }
                 }
             }
         }
@@ -191,23 +210,26 @@ fun PerAppWidthScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Per-App Display Width (DPI)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Ancho de pantalla por app (DPI)", "Per-App Display Width (DPI)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Automatically adjusts smallest width (dp) when launching specific apps (requires Foreground Watcher).",
+                        tr(
+                            "Ajusta automáticamente el ancho mínimo (dp) al abrir apps específicas (requiere el Monitor en primer plano).",
+                            "Automatically adjusts smallest width (dp) when launching specific apps (requires Foreground Watcher)."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = pkg,
                         onValueChange = { pkg = it },
-                        label = { Text("Package name") },
+                        label = { Text(tr("Nombre del paquete", "Package name")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = widthStr,
                         onValueChange = { widthStr = it.filter { c -> c.isDigit() }.take(4) },
-                        label = { Text("Smallest Width (320–1024 dp)") },
+                        label = { Text(tr("Ancho mínimo (320–1024 dp)", "Smallest Width (320–1024 dp)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -218,7 +240,7 @@ fun PerAppWidthScreen() {
                             rules = PerAppWidthManager.getRules(context)
                             pkg = ""
                         }
-                    ) { Text("Save Per-App Width") }
+                    ) { Text(tr("Guardar ancho por app", "Save Per-App Width")) }
                 }
             }
         }
@@ -237,7 +259,7 @@ fun PerAppWidthScreen() {
                     IconButton(onClick = {
                         PerAppWidthManager.setRule(context, p, null)
                         rules = PerAppWidthManager.getRules(context)
-                    }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+                    }) { Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Delete")) }
                 }
             }
         }
@@ -248,12 +270,16 @@ fun PerAppWidthScreen() {
 fun StatusBarIconsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val es = isSpanishUi()
     var hidden by remember { mutableStateOf(StatusBarIconsManager.getHiddenSlots(context)) }
     var query by remember { mutableStateOf("") }
 
-    val filtered = remember(query) {
+    val filtered = remember(query, es) {
         StatusBarIconsManager.allSlots.filter {
-            query.isBlank() || it.label.contains(query, true) || it.key.contains(query, true)
+            query.isBlank() ||
+                it.displayName(es).contains(query, true) ||
+                it.label.contains(query, true) ||
+                it.key.contains(query, true)
         }
     }
 
@@ -265,7 +291,10 @@ fun StatusBarIconsScreen() {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Toggle any status bar icon slot (icon_blacklist). Hidden icons disappear immediately.",
+                    tr(
+                        "Activa u oculta cualquier icono de la barra de estado (icon_blacklist). Los cambios se aplican al instante.",
+                        "Toggle any status bar icon slot (icon_blacklist). Hidden icons disappear immediately."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -274,22 +303,32 @@ fun StatusBarIconsScreen() {
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { StatusBarIconsManager.showAll(context) }
                             if (ok) hidden = emptySet()
-                            Toast.makeText(context, if (ok) "All icons shown" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (ok) AppLocaleManager.tr(context, "Todos los iconos visibles", "All icons shown")
+                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
-                    }) { Text("Show All") }
+                    }) { Text(tr("Mostrar todos", "Show All")) }
                     OutlinedButton(onClick = {
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { StatusBarIconsManager.hideAll(context) }
                             if (ok) hidden = StatusBarIconsManager.allSlots.map { it.key }.toSet()
-                            Toast.makeText(context, if (ok) "All icons hidden" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (ok) AppLocaleManager.tr(context, "Todos los iconos ocultos", "All icons hidden")
+                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
-                    }) { Text("Hide All") }
+                    }) { Text(tr("Ocultar todos", "Hide All")) }
                 }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    placeholder = { Text("Search icon slot…") },
+                    placeholder = { Text(tr("Buscar icono de barra…", "Search icon slot…")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -305,11 +344,11 @@ fun StatusBarIconsScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(slot.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(slot.displayName(es), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         Text(slot.key, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
-                        if (isHidden) "Hidden" else "Visible",
+                        if (isHidden) tr("Oculto", "Hidden") else tr("Visible", "Visible"),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isHidden) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     )
@@ -322,7 +361,7 @@ fun StatusBarIconsScreen() {
                                     StatusBarIconsManager.setSlotHidden(context, slot.key, hidden = !visible)
                                 }
                                 if (ok) hidden = StatusBarIconsManager.getHiddenSlots(context)
-                                else Toast.makeText(context, "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                else Toast.makeText(context, AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"), Toast.LENGTH_SHORT).show()
                             }
                         }
                     )
@@ -337,6 +376,7 @@ fun StatusBarIconsScreen() {
 fun SystemColorsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val es = isSpanishUi()
 
     var selectedHex by remember { mutableStateOf(SystemColorsManager.getCurrentHex(context) ?: "38BDF8") }
     var selectedStyle by remember { mutableStateOf(SystemColorsManager.getCurrentStyle(context)) }
@@ -350,7 +390,7 @@ fun SystemColorsScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Monet System Palette (Android 12+)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Paleta del sistema Monet (Android 12+)", "Monet System Palette (Android 12+)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SystemColorsManager.presetColors.forEach { (_, hex) ->
@@ -373,18 +413,18 @@ fun SystemColorsScreen() {
                     OutlinedTextField(
                         value = selectedHex,
                         onValueChange = { selectedHex = it.removePrefix("#").uppercase().take(6) },
-                        label = { Text("Custom Hex RGB (e.g. 38BDF8)") },
+                        label = { Text(tr("Hex RGB personalizado (ej. 38BDF8)", "Custom Hex RGB (e.g. 38BDF8)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Text("Palette Style", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Estilo de paleta", "Palette Style"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         MonetPaletteStyle.entries.forEach { style ->
                             FilterChip(
                                 selected = selectedStyle == style,
                                 onClick = { selectedStyle = style },
-                                label = { Text(style.label) }
+                                label = { Text(style.displayLabel(es)) }
                             )
                         }
                     }
@@ -396,17 +436,27 @@ fun SystemColorsScreen() {
                                     val ok = withContext(Dispatchers.IO) {
                                         SystemColorsManager.applyPalette(context, selectedHex, selectedStyle)
                                     }
-                                    Toast.makeText(context, if (ok) "Applied Monet palette" else "Invalid hex or requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Paleta Monet aplicada", "Applied Monet palette")
+                                        else AppLocaleManager.tr(context, "Hex inválido o requiere Shizuku/Root", "Invalid hex or requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Apply Palette") }
+                        ) { Text(tr("Aplicar paleta", "Apply Palette")) }
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { SystemColorsManager.restoreBaseline(context) }
-                                Toast.makeText(context, if (ok) "Restored original palette" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Paleta original restaurada", "Restored original palette")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }) { Text("Restore") }
+                        }) { Text(tr("Restaurar", "Restore")) }
                     }
                 }
             }
@@ -415,8 +465,8 @@ fun SystemColorsScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("System Contrast & Dark Mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Contrast Level: ${String.format("%.2f", contrast)}", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Contraste del sistema y modo oscuro", "System Contrast & Dark Mode"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Nivel de contraste: ${String.format("%.2f", contrast)}", "Contrast Level: ${String.format("%.2f", contrast)}"), style = MaterialTheme.typography.bodySmall)
                     Slider(
                         value = contrast,
                         onValueChange = { contrast = it },
@@ -425,18 +475,28 @@ fun SystemColorsScreen() {
                     OutlinedButton(onClick = {
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { SystemColorsManager.applyContrast(context, contrast) }
-                            Toast.makeText(context, if (ok) "Contrast applied" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (ok) AppLocaleManager.tr(context, "Contraste aplicado", "Contrast applied")
+                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
-                    }) { Text("Apply Contrast") }
+                    }) { Text(tr("Aplicar contraste", "Apply Contrast")) }
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SystemDarkMode.entries.forEach { mode ->
                             OutlinedButton(onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { SystemColorsManager.applyDarkMode(mode) }
-                                    Toast.makeText(context, if (ok) "Dark mode: ${mode.label}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Modo oscuro: ${mode.displayLabel(true)}", "Dark mode: ${mode.label}")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                            }) { Text(mode.label) }
+                            }) { Text(mode.displayLabel(es)) }
                         }
                     }
                 }

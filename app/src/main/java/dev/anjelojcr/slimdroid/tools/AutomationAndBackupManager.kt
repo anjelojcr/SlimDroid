@@ -179,11 +179,13 @@ object TerminalPresetManager {
     )
 }
 
-enum class NotifyRuleAction(val label: String) {
-    WAKE_SCREEN("Wake Screen"),
-    SCREEN_FLASH("Screen Color Flash"),
-    TORCH_FLASH("Camera Torch Flash"),
-    AUTO_DISMISS("Auto-Dismiss / Ignore")
+enum class NotifyRuleAction(val label: String, val labelEs: String) {
+    WAKE_SCREEN("Wake Screen", "Encender pantalla"),
+    SCREEN_FLASH("Screen Color Flash", "Destello de color en pantalla"),
+    TORCH_FLASH("Camera Torch Flash", "Destello con linterna"),
+    AUTO_DISMISS("Auto-Dismiss / Ignore", "Descartar automáticamente");
+
+    fun displayLabel(es: Boolean): String = if (es) labelEs else label
 }
 
 data class NotifyRule(
@@ -307,14 +309,16 @@ object NotifyHubStore {
     }
 }
 
-enum class ButtonActionType(val label: String) {
-    NONE("Disabled"),
-    TORCH("Toggle Flashlight"),
-    SCREENSHOT("Take Screenshot"),
-    KILL_FOREGROUND("Force-Stop Foreground App"),
-    MEDIA_PLAY_PAUSE("Media Play / Pause"),
-    RESTART_SYSUI("Restart SystemUI"),
-    CUSTOM_SHELL("Custom Shell Command")
+enum class ButtonActionType(val label: String, val labelEs: String) {
+    NONE("Disabled", "Desactivado"),
+    TORCH("Toggle Flashlight", "Linterna"),
+    SCREENSHOT("Take Screenshot", "Captura de pantalla"),
+    KILL_FOREGROUND("Force-Stop Foreground App", "Cerrar app en primer plano"),
+    MEDIA_PLAY_PAUSE("Media Play / Pause", "Reproducir / Pausar"),
+    RESTART_SYSUI("Restart SystemUI", "Reiniciar SystemUI"),
+    CUSTOM_SHELL("Custom Shell Command", "Comando Shell personalizado");
+
+    fun displayLabel(es: Boolean): String = if (es) labelEs else label
 }
 
 object ButtonRemapperStore {

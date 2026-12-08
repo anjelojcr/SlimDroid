@@ -41,6 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
+import dev.anjelojcr.slimdroid.core.isSpanishUi
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.service.BatteryAlertService
 import dev.anjelojcr.slimdroid.tools.AlarmRevealer
 import dev.anjelojcr.slimdroid.tools.AlarmSource
@@ -63,6 +66,7 @@ import kotlin.math.roundToInt
 fun BatteryTweaksScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val es = isSpanishUi()
 
     var currentDoze by remember { mutableStateOf(BatteryTweaksManager.getDeviceIdleConstants(context)) }
     var currentSaver by remember { mutableStateOf(BatteryTweaksManager.getBatterySaverConstants(context)) }
@@ -78,7 +82,7 @@ fun BatteryTweaksScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Doze Presets (device_idle_constants)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Perfiles Doze (device_idle_constants)", "Doze Presets (device_idle_constants)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         BatteryTweaksManager.dozePresets.forEach { preset ->
                             FilterChip(
@@ -87,10 +91,15 @@ fun BatteryTweaksScreen() {
                                     scope.launch {
                                         val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.applyDozePreset(context, preset) }
                                         if (ok) currentDoze = preset.constants
-                                        Toast.makeText(context, if (ok) "Applied ${preset.name}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Aplicado: ${preset.displayName(true)}", "Applied ${preset.name}")
+                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 },
-                                label = { Text(preset.name) }
+                                label = { Text(preset.displayName(es)) }
                             )
                         }
                     }
@@ -98,15 +107,25 @@ fun BatteryTweaksScreen() {
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.forceIdle(true) }
-                                Toast.makeText(context, if (ok) "Forced Deep Doze" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Doze profundo forzado", "Forced Deep Doze")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }, modifier = Modifier.weight(1f)) { Text("Force Doze Now") }
+                        }, modifier = Modifier.weight(1f)) { Text(tr("Forzar Doze", "Force Doze Now")) }
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.forceIdle(false) }
-                                Toast.makeText(context, if (ok) "Unforced Doze" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Doze restaurado", "Unforced Doze")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }, modifier = Modifier.weight(1f)) { Text("Unforce Doze") }
+                        }, modifier = Modifier.weight(1f)) { Text(tr("Liberar Doze", "Unforce Doze")) }
                     }
                 }
             }
@@ -115,7 +134,7 @@ fun BatteryTweaksScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Battery Saver Presets", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Perfiles de ahorro de batería", "Battery Saver Presets"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BatteryTweaksManager.saverPresets.forEach { preset ->
                             FilterChip(
@@ -124,10 +143,15 @@ fun BatteryTweaksScreen() {
                                     scope.launch {
                                         val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.applySaverPreset(context, preset) }
                                         if (ok) currentSaver = preset.constants
-                                        Toast.makeText(context, if (ok) "Applied ${preset.name}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Aplicado: ${preset.displayName(true)}", "Applied ${preset.name}")
+                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 },
-                                label = { Text(preset.name) }
+                                label = { Text(preset.displayName(es)) }
                             )
                         }
                     }
@@ -135,15 +159,25 @@ fun BatteryTweaksScreen() {
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.setFixedPerformanceMode(true) }
-                                Toast.makeText(context, if (ok) "Fixed Performance ON" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Rendimiento fijo ACTIVO", "Fixed Performance ON")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }, modifier = Modifier.weight(1f)) { Text("Fixed Perf ON") }
+                        }, modifier = Modifier.weight(1f)) { Text(tr("Rend. Fijo ON", "Fixed Perf ON")) }
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.setFixedPerformanceMode(false) }
-                                Toast.makeText(context, if (ok) "Fixed Performance OFF" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Rendimiento fijo APAGADO", "Fixed Performance OFF")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }, modifier = Modifier.weight(1f)) { Text("Fixed Perf OFF") }
+                        }, modifier = Modifier.weight(1f)) { Text(tr("Rend. Fijo OFF", "Fixed Perf OFF")) }
                     }
                 }
             }
@@ -151,11 +185,16 @@ fun BatteryTweaksScreen() {
 
         items(BatteryTweaksManager.policyItems, key = { it.key }) { item ->
             val checked = policyStates[item.key] == true
-            ToggleRow(item.label, "${item.description} (${item.key})", checked) { v ->
+            ToggleRow(item.displayLabel(es), "${item.displayDesc(es)} (${item.key})", checked) { v ->
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.writePolicy(context, item, v) }
                     if (ok) policyStates = policyStates + (item.key to v)
-                    Toast.makeText(context, if (ok) "${item.label} updated" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        if (ok) AppLocaleManager.tr(context, "${item.displayLabel(true)} actualizado", "${item.label} updated")
+                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
@@ -188,20 +227,20 @@ fun BatteryHealthScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Battery Diagnostics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(tr("Diagnóstico de batería", "Battery Diagnostics"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedButton(onClick = {
                             scope.launch { snap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) } }
-                        }) { Text("Refresh") }
+                        }) { Text(tr("Actualizar", "Refresh")) }
                     }
-                    MetricLine("Charge Level", "${snap.levelPct}% (${snap.statusText})")
-                    MetricLine("Battery Health", snap.healthText)
-                    MetricLine("Temperature", "${String.format("%.1f", snap.tempCelsius)} °C")
-                    MetricLine("Voltage", "${snap.voltageMv} mV")
-                    MetricLine("Current Flow", "${String.format("%.0f", snap.currentMa)} mA")
-                    snap.chargeCounterMah?.let { MetricLine("Charge Counter", "$it mAh") }
-                    snap.cycleCount?.let { MetricLine("Charge Cycles", "$it") }
-                    MetricLine("Technology", snap.technology)
-                    MetricLine("Deep Doze State", snap.dozeState)
+                    MetricLine(tr("Nivel de carga", "Charge Level"), "${snap.levelPct}% (${snap.statusText})")
+                    MetricLine(tr("Salud de batería", "Battery Health"), snap.healthText)
+                    MetricLine(tr("Temperatura", "Temperature"), "${String.format("%.1f", snap.tempCelsius)} °C")
+                    MetricLine(tr("Voltaje", "Voltage"), "${snap.voltageMv} mV")
+                    MetricLine(tr("Corriente", "Current Flow"), "${String.format("%.0f", snap.currentMa)} mA")
+                    snap.chargeCounterMah?.let { MetricLine(tr("Contador de carga", "Charge Counter"), "$it mAh") }
+                    snap.cycleCount?.let { MetricLine(tr("Ciclos de carga", "Charge Cycles"), "$it") }
+                    MetricLine(tr("Tecnología", "Technology"), snap.technology)
+                    MetricLine(tr("Estado Deep Doze", "Deep Doze State"), snap.dozeState)
                 }
             }
         }
@@ -215,8 +254,12 @@ fun BatteryHealthScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Charge Limit & Low Battery Alerts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("Notifies when battery hits low or high charge threshold.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Alertas de carga baja y máxima", "Charge Limit & Low Battery Alerts"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                tr("Notifica cuando la batería alcanza el límite bajo o alto configurado.", "Notifies when battery hits low or high charge threshold."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(
                             checked = alertEnabled,
@@ -233,7 +276,7 @@ fun BatteryHealthScreen() {
                             }
                         )
                     }
-                    Text("Low alert: $lowPct%")
+                    Text(tr("Alerta batería baja: $lowPct%", "Low alert: $lowPct%"))
                     Slider(
                         value = lowPct.toFloat(),
                         onValueChange = {
@@ -242,7 +285,7 @@ fun BatteryHealthScreen() {
                         },
                         valueRange = 5f..50f
                     )
-                    Text("High charge alert: $highPct%")
+                    Text(tr("Alerta carga alta: $highPct%", "High charge alert: $highPct%"))
                     Slider(
                         value = highPct.toFloat(),
                         onValueChange = {
@@ -286,11 +329,11 @@ fun DozeWhitelistScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Doze Battery Optimization Whitelist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Lista blanca de optimización Doze", "Doze Battery Optimization Whitelist"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = pkgInput,
                         onValueChange = { pkgInput = it },
-                        label = { Text("Add package to Doze whitelist") },
+                        label = { Text(tr("Agregar paquete a la lista blanca Doze", "Add package to Doze whitelist")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -300,10 +343,15 @@ fun DozeWhitelistScreen() {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { DozeWhitelistManager.add(pkgInput.trim()) }
                                 if (ok) { pkgInput = ""; refresh() }
-                                Toast.makeText(context, if (ok) "Added to Doze whitelist" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Agregado a la lista blanca Doze", "Added to Doze whitelist")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
-                    ) { Text("Whitelist Package") }
+                    ) { Text(tr("Agregar paquete", "Whitelist Package")) }
                 }
             }
         }
@@ -325,7 +373,7 @@ fun DozeWhitelistScreen() {
                                 val ok = withContext(Dispatchers.IO) { DozeWhitelistManager.remove(item.packageName) }
                                 if (ok) refresh()
                             }
-                        }) { Icon(Icons.Filled.Delete, contentDescription = "Remove") }
+                        }) { Icon(Icons.Filled.Delete, contentDescription = tr("Quitar", "Remove")) }
                     }
                 }
             }
@@ -350,14 +398,14 @@ fun AlarmRevealerScreen() {
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Scheduled Alarms & Wakeups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Alarmas y despertares programados", "Scheduled Alarms & Wakeups"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedButton(onClick = {
                     scope.launch { alarms = withContext(Dispatchers.IO) { AlarmRevealer.getScheduledAlarms(context) } }
-                }) { Text("Scan") }
+                }) { Text(tr("Escanear", "Scan")) }
             }
         }
         if (alarms.isEmpty()) {
-            item { Text("No scheduled alarm clocks detected.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(tr("No se detectaron alarmas programadas.", "No scheduled alarm clocks detected."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             items(alarms) { alarm ->
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -365,7 +413,7 @@ fun AlarmRevealerScreen() {
                         Text(alarm.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(alarm.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         alarm.triggerTimeMs?.let { ts ->
-                            Text("Trigger: ${DateFormat.getDateTimeInstance().format(Date(ts))}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(tr("Disparo: ${DateFormat.getDateTimeInstance().format(Date(ts))}", "Trigger: ${DateFormat.getDateTimeInstance().format(Date(ts))}"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                         Text(alarm.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     }

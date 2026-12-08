@@ -62,8 +62,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.BuildConfig
 import dev.anjelojcr.slimdroid.R
+import dev.anjelojcr.slimdroid.core.AppLanguage
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.core.UpdateCheckResult
+import dev.anjelojcr.slimdroid.core.isSpanishUi
+import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.service.ForegroundAppWatcherService
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.SetupHelper
@@ -92,6 +96,7 @@ import kotlinx.coroutines.withContext
 fun ProfilesScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val es = isSpanishUi()
     var profiles by remember { mutableStateOf(ProfileManager.getAll(context)) }
     var watcherRunning by remember { mutableStateOf(ForegroundAppWatcherService.isRunning) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -112,9 +117,12 @@ fun ProfilesScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Foreground App Auto-Actions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(tr("Acciones automáticas en primer plano", "Foreground App Auto-Actions"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Background watcher applying per-app Refresh Rate, per-app DPI, Auto Force-Stop & Auto Permission Revoke.",
+                            tr(
+                                "Servicio en segundo plano que aplica Hz por app, DPI por app, cierre forzado y autorevocación de permisos.",
+                                "Background watcher applying per-app Refresh Rate, per-app DPI, Auto Force-Stop & Auto Permission Revoke."
+                            ),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -137,11 +145,11 @@ fun ProfilesScreen() {
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("System Profiles (${profiles.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Perfiles del sistema (${profiles.size})", "System Profiles (${profiles.size})"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Button(onClick = { showAddDialog = true }) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(4.dp))
-                    Text("New Profile")
+                    Text(tr("Nuevo perfil", "New Profile"))
                 }
             }
         }
@@ -155,14 +163,19 @@ fun ProfilesScreen() {
                             Button(onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { ProfileManager.apply(context, profile) }
-                                    Toast.makeText(context, if (ok) "Applied ${profile.name}" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Perfil aplicado: ${profile.name}", "Applied ${profile.name}")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                            }) { Text("Apply") }
+                            }) { Text(tr("Aplicar", "Apply")) }
                             IconButton(onClick = {
                                 val next = profiles.filterNot { it.id == profile.id }
                                 profiles = next
                                 ProfileManager.saveAll(context, next)
-                            }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+                            }) { Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Delete")) }
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -170,7 +183,7 @@ fun ProfilesScreen() {
                         profile.smallestWidthDp?.let { StatusPill("${it}dp", StatusTone.INFO) }
                         profile.refreshRateHz?.let { StatusPill("${it.toInt()}Hz", StatusTone.ACTIVE) }
                         profile.dozePresetId?.let { StatusPill("Doze: $it", StatusTone.WARNING) }
-                        profile.darkMode?.let { StatusPill("Theme: ${it.label}", StatusTone.INFO) }
+                        profile.darkMode?.let { StatusPill("${tr("Tema", "Theme")}: ${it.displayLabel(es)}", StatusTone.INFO) }
                     }
                     profile.shellCommand?.let { cmd ->
                         Text("$ $cmd", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,26 +204,26 @@ fun ProfilesScreen() {
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Create System Profile") },
+            title = { Text(tr("Crear perfil del sistema", "Create System Profile")) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Profile Name") }, singleLine = true)
-                    OutlinedTextField(value = animStr, onValueChange = { animStr = it }, label = { Text("Animation Scale (e.g. 0.5, blank to skip)") }, singleLine = true)
-                    OutlinedTextField(value = dpStr, onValueChange = { dpStr = it.filter(Char::isDigit) }, label = { Text("Smallest Width dp (optional)") }, singleLine = true)
-                    OutlinedTextField(value = hzStr, onValueChange = { hzStr = it.filter(Char::isDigit) }, label = { Text("Refresh Rate Hz (optional)") }, singleLine = true)
-                    Text("Doze Preset", style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(tr("Nombre del perfil", "Profile Name")) }, singleLine = true)
+                    OutlinedTextField(value = animStr, onValueChange = { animStr = it }, label = { Text(tr("Escala de animación (ej. 0.5, vacío para omitir)", "Animation Scale (e.g. 0.5, blank to skip)")) }, singleLine = true)
+                    OutlinedTextField(value = dpStr, onValueChange = { dpStr = it.filter(Char::isDigit) }, label = { Text(tr("Ancho mínimo dp (opcional)", "Smallest Width dp (optional)")) }, singleLine = true)
+                    OutlinedTextField(value = hzStr, onValueChange = { hzStr = it.filter(Char::isDigit) }, label = { Text(tr("Tasa de refresco Hz (opcional)", "Refresh Rate Hz (optional)")) }, singleLine = true)
+                    Text(tr("Perfil Doze", "Doze Preset"), style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         BatteryTweaksManager.dozePresets.forEach { d ->
-                            FilterChip(selected = dozeId == d.id, onClick = { dozeId = d.id }, label = { Text(d.name) })
+                            FilterChip(selected = dozeId == d.id, onClick = { dozeId = d.id }, label = { Text(d.displayName(es)) })
                         }
                     }
-                    Text("Dark Mode", style = MaterialTheme.typography.labelMedium)
+                    Text(tr("Modo oscuro", "Dark Mode"), style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SystemDarkMode.entries.forEach { dm ->
-                            FilterChip(selected = darkMode == dm, onClick = { darkMode = if (darkMode == dm) null else dm }, label = { Text(dm.label) })
+                            FilterChip(selected = darkMode == dm, onClick = { darkMode = if (darkMode == dm) null else dm }, label = { Text(dm.displayLabel(es)) })
                         }
                     }
-                    OutlinedTextField(value = shellCmd, onValueChange = { shellCmd = it }, label = { Text("Extra Shell Command (optional)") }, singleLine = true)
+                    OutlinedTextField(value = shellCmd, onValueChange = { shellCmd = it }, label = { Text(tr("Comando Shell adicional (opcional)", "Extra Shell Command (optional)")) }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -235,9 +248,9 @@ fun ProfilesScreen() {
                         ProfileManager.saveAll(context, next)
                         showAddDialog = false
                     }
-                ) { Text("Save") }
+                ) { Text(tr("Guardar", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
     }
 }
@@ -248,8 +261,12 @@ fun TerminalScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val welcomeText = tr(
+        "Shell privilegiado de SlimDroid listo.\nEscribe cualquier comando Android (pm, am, wm, settings, dumpsys, getprop)…",
+        "SlimDroid Privileged Shell ready.\nEnter any Android command (pm, am, wm, settings, dumpsys, getprop)…"
+    )
     var commandInput by remember { mutableStateOf("") }
-    var output by remember { mutableStateOf("SlimDroid Privileged Shell ready.\nEnter any Android command (pm, am, wm, settings, dumpsys, getprop)…") }
+    var output by remember(welcomeText) { mutableStateOf(welcomeText) }
     var running by remember { mutableStateOf(false) }
     var presets by remember { mutableStateOf(TerminalPresetManager.getAll(context)) }
     var showSavePreset by remember { mutableStateOf(false) }
@@ -265,7 +282,7 @@ fun TerminalScreen() {
             output = buildString {
                 appendLine("$ $cmd")
                 appendLine("[exit ${res.exitCode}]")
-                append(res.output.ifBlank { "(no output)" })
+                append(res.output.ifBlank { AppLocaleManager.tr(context, "(sin salida)", "(no output)") })
             }
         }
     }
@@ -281,7 +298,7 @@ fun TerminalScreen() {
                     OutlinedTextField(
                         value = commandInput,
                         onValueChange = { commandInput = it },
-                        label = { Text("Shell command (Shizuku / Root)") },
+                        label = { Text(tr("Comando Shell (Shizuku / Root)", "Shell command (Shizuku / Root)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -293,12 +310,12 @@ fun TerminalScreen() {
                         ) {
                             Icon(Icons.Filled.PlayArrow, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Run")
+                            Text(tr("Ejecutar", "Run"))
                         }
                         OutlinedButton(
                             enabled = commandInput.isNotBlank(),
                             onClick = { showSavePreset = true }
-                        ) { Text("Save") }
+                        ) { Text(tr("Guardar", "Save")) }
                     }
                     if (running) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
@@ -322,14 +339,14 @@ fun TerminalScreen() {
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Output", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("Salida", "Output"), style = MaterialTheme.typography.labelLarge)
                         Row {
                             IconButton(onClick = {
                                 val cm = context.getSystemService(ClipboardManager::class.java)
                                 cm?.setPrimaryClip(ClipData.newPlainText("Shell Output", output))
-                                Toast.makeText(context, "Copied output", Toast.LENGTH_SHORT).show()
-                            }) { Icon(Icons.Filled.ContentCopy, contentDescription = "Copy") }
-                            TextButton(onClick = { output = "" }) { Text("Clear") }
+                                Toast.makeText(context, AppLocaleManager.tr(context, "Salida copiada", "Copied output"), Toast.LENGTH_SHORT).show()
+                            }) { Icon(Icons.Filled.ContentCopy, contentDescription = tr("Copiar", "Copy")) }
+                            TextButton(onClick = { output = "" }) { Text(tr("Limpiar", "Clear")) }
                         }
                     }
                     Text(
@@ -345,7 +362,7 @@ fun TerminalScreen() {
             }
         }
 
-        item { Text("Saved Terminal Presets", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+        item { Text(tr("Comandos guardados", "Saved Terminal Presets"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
 
         items(presets, key = { it.id }) { preset ->
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -359,13 +376,13 @@ fun TerminalScreen() {
                         Text(preset.command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { commandInput = preset.command; exec(preset.command) }) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Run")
+                        Icon(Icons.Filled.PlayArrow, contentDescription = tr("Ejecutar", "Run"))
                     }
                     IconButton(onClick = {
                         presets = presets.filterNot { it.id == preset.id }
                         TerminalPresetManager.saveAll(context, presets)
                     }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                        Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Delete"))
                     }
                 }
             }
@@ -376,17 +393,17 @@ fun TerminalScreen() {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showSavePreset = false },
-            title = { Text("Save Terminal Preset") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true) },
+            title = { Text(tr("Guardar comando en Terminal", "Save Terminal Preset")) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(tr("Nombre", "Name")) }, singleLine = true) },
             confirmButton = {
                 Button(enabled = name.isNotBlank(), onClick = {
                     val next = presets + TerminalPreset("tp_${System.currentTimeMillis()}", name.trim(), commandInput.trim())
                     presets = next
                     TerminalPresetManager.saveAll(context, next)
                     showSavePreset = false
-                }) { Text("Save") }
+                }) { Text(tr("Guardar", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { showSavePreset = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showSavePreset = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
     }
 }
@@ -395,6 +412,7 @@ fun TerminalScreen() {
 @Composable
 fun NotifyHubScreen() {
     val context = LocalContext.current
+    val es = isSpanishUi()
     var rules by remember { mutableStateOf(NotifyHubStore.getRules(context)) }
     var logs by remember { mutableStateOf(NotifyHubStore.getLogs(context)) }
     var loggingOn by remember { mutableStateOf(NotifyHubStore.isLoggingEnabled(context)) }
@@ -409,23 +427,27 @@ fun NotifyHubScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Notification Hub (Rules, Flash, Wake & Log)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Centro de notificaciones (Reglas, Flash, Encendido e Historial)", "Notification Hub (Rules, Flash, Wake & Log)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             runCatching {
                                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
-                        }) { Text("Notification Access") }
-                        Button(onClick = { showAddRule = true }) { Text("+ Rule") }
+                        }) { Text(tr("Acceso notificaciones", "Notification Access")) }
+                        Button(onClick = { showAddRule = true }) { Text(tr("+ Regla", "+ Rule")) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(selected = !showLogsTab, onClick = { showLogsTab = false }, label = { Text("Rules (${rules.size})") })
+                        FilterChip(selected = !showLogsTab, onClick = { showLogsTab = false }, label = { Text(tr("Reglas (${rules.size})", "Rules (${rules.size})")) })
                         FilterChip(selected = showLogsTab, onClick = {
                             logs = NotifyHubStore.getLogs(context)
                             showLogsTab = true
-                        }, label = { Text("History Log (${logs.size})") })
+                        }, label = { Text(tr("Historial (${logs.size})", "History Log (${logs.size})")) })
                     }
-                    ToggleRow("Log Incoming Notifications", "Stores recent 80 notifications locally", loggingOn) { v ->
+                    ToggleRow(
+                        tr("Guardar historial de notificaciones", "Log Incoming Notifications"),
+                        tr("Almacena localmente las últimas 80 notificaciones", "Stores recent 80 notifications locally"),
+                        loggingOn
+                    ) { v ->
                         loggingOn = v
                         NotifyHubStore.setLoggingEnabled(context, v)
                     }
@@ -443,9 +465,9 @@ fun NotifyHubScreen() {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(rule.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Action: ${rule.action.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Text("${tr("Acción", "Action")}: ${rule.action.displayLabel(es)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                             Text(
-                                "Pkg: ${rule.packageFilter.ifBlank { "Any" }} · Keyword: ${rule.keywordFilter.ifBlank { "Any" }}",
+                                "${tr("Paquete", "Pkg")}: ${rule.packageFilter.ifBlank { tr("Cualquiera", "Any") }} · ${tr("Palabra", "Keyword")}: ${rule.keywordFilter.ifBlank { tr("Cualquiera", "Any") }}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -457,14 +479,14 @@ fun NotifyHubScreen() {
                         IconButton(onClick = {
                             rules = rules.filterNot { it.id == rule.id }
                             NotifyHubStore.saveRules(context, rules)
-                        }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+                        }) { Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Delete")) }
                     }
                 }
             }
         } else {
             item {
                 if (logs.isNotEmpty()) {
-                    TextButton(onClick = { NotifyHubStore.clearLogs(context); logs = emptyList() }) { Text("Clear Log") }
+                    TextButton(onClick = { NotifyHubStore.clearLogs(context); logs = emptyList() }) { Text(tr("Limpiar historial", "Clear Log")) }
                 }
             }
             items(logs) { log ->
@@ -472,7 +494,7 @@ fun NotifyHubScreen() {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(log.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(log.text, style = MaterialTheme.typography.bodySmall)
-                        Text("${log.packageName}${log.matchedRule?.let { " · Rule: $it" } ?: ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${log.packageName}${log.matchedRule?.let { " · ${tr("Regla", "Rule")}: $it" } ?: ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -488,19 +510,19 @@ fun NotifyHubScreen() {
 
         AlertDialog(
             onDismissRequest = { showAddRule = false },
-            title = { Text("New Notification Rule") },
+            title = { Text(tr("Nueva regla de notificación", "New Notification Rule")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Rule Name") }, singleLine = true)
-                    OutlinedTextField(value = pkg, onValueChange = { pkg = it }, label = { Text("Package Filter (blank = any)") }, singleLine = true)
-                    OutlinedTextField(value = kw, onValueChange = { kw = it }, label = { Text("Keyword Filter (blank = any)") }, singleLine = true)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(tr("Nombre de la regla", "Rule Name")) }, singleLine = true)
+                    OutlinedTextField(value = pkg, onValueChange = { pkg = it }, label = { Text(tr("Filtro de paquete (vacío = todos)", "Package Filter (blank = any)")) }, singleLine = true)
+                    OutlinedTextField(value = kw, onValueChange = { kw = it }, label = { Text(tr("Palabra clave (vacío = cualquiera)", "Keyword Filter (blank = any)")) }, singleLine = true)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         NotifyRuleAction.entries.forEach { act ->
-                            FilterChip(selected = action == act, onClick = { action = act }, label = { Text(act.label) })
+                            FilterChip(selected = action == act, onClick = { action = act }, label = { Text(act.displayLabel(es)) })
                         }
                     }
                     if (action == NotifyRuleAction.SCREEN_FLASH) {
-                        OutlinedTextField(value = colorHex, onValueChange = { colorHex = it.take(6).uppercase() }, label = { Text("Flash Color Hex") }, singleLine = true)
+                        OutlinedTextField(value = colorHex, onValueChange = { colorHex = it.take(6).uppercase() }, label = { Text(tr("Color del flash (Hex)", "Flash Color Hex")) }, singleLine = true)
                     }
                 }
             },
@@ -510,9 +532,9 @@ fun NotifyHubScreen() {
                     rules = next
                     NotifyHubStore.saveRules(context, next)
                     showAddRule = false
-                }) { Text("Save") }
+                }) { Text(tr("Guardar", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { showAddRule = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddRule = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
     }
 }
@@ -533,21 +555,21 @@ fun ButtonRemapperScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            ActionSlotCard("Power Long-Press", powerAction, {
+            ActionSlotCard(tr("Pulsación larga: Encendido", "Power Long-Press"), powerAction, {
                 powerAction = it; ButtonRemapperStore.setAction(context, ButtonRemapperStore.SLOT_POWER_LONG, it)
             }) {
                 scope.launch { withContext(Dispatchers.IO) { ButtonRemapperStore.executeAction(context, powerAction) } }
             }
         }
         item {
-            ActionSlotCard("Volume Up Long-Press", volUpAction, {
+            ActionSlotCard(tr("Pulsación larga: Subir volumen", "Volume Up Long-Press"), volUpAction, {
                 volUpAction = it; ButtonRemapperStore.setAction(context, ButtonRemapperStore.SLOT_VOL_UP_LONG, it)
             }) {
                 scope.launch { withContext(Dispatchers.IO) { ButtonRemapperStore.executeAction(context, volUpAction) } }
             }
         }
         item {
-            ActionSlotCard("Volume Down Long-Press", volDownAction, {
+            ActionSlotCard(tr("Pulsación larga: Bajar volumen", "Volume Down Long-Press"), volDownAction, {
                 volDownAction = it; ButtonRemapperStore.setAction(context, ButtonRemapperStore.SLOT_VOL_DOWN_LONG, it)
             }) {
                 scope.launch { withContext(Dispatchers.IO) { ButtonRemapperStore.executeAction(context, volDownAction) } }
@@ -556,14 +578,14 @@ fun ButtonRemapperScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Custom Shell Action Command", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Comando Shell personalizado", "Custom Shell Action Command"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = customCmd,
                         onValueChange = {
                             customCmd = it
                             ButtonRemapperStore.setCustomCommand(context, it)
                         },
-                        label = { Text("Shell command") },
+                        label = { Text(tr("Comando Shell", "Shell command")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -581,17 +603,18 @@ private fun ActionSlotCard(
     onSelect: (ButtonActionType) -> Unit,
     onTest: () -> Unit
 ) {
+    val es = isSpanishUi()
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (selected != ButtonActionType.NONE) {
-                    TextButton(onClick = onTest) { Text("Test Action") }
+                    TextButton(onClick = onTest) { Text(tr("Probar", "Test Action")) }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ButtonActionType.entries.forEach { act ->
-                    FilterChip(selected = selected == act, onClick = { onSelect(act) }, label = { Text(act.label) })
+                    FilterChip(selected = selected == act, onClick = { onSelect(act) }, label = { Text(act.displayLabel(es)) })
                 }
             }
         }
@@ -619,9 +642,12 @@ fun QsTilesScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("10 Built-in Quick Settings Tiles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("10 Tiles de Ajustes Rápidos integrados", "10 Built-in Quick Settings Tiles"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Pull down your Android Quick Settings shade and tap Edit to add SlimDroid tiles: Caffeine, Always-On Display, Game Mode, Restart SystemUI, Screenshot, Sound Mode, Animation Preset, Display Width, System Profile, and Quick Shell.",
+                        tr(
+                            "Desliza el panel de Ajustes Rápidos de Android y pulsa Editar para añadir los tiles de SlimDroid: Cafeína, Pantalla siempre activa, Modo Juego, Reiniciar SystemUI, Captura, Modo de sonido, Preset de animación, Ancho de pantalla, Perfil del sistema y Shell rápido.",
+                            "Pull down your Android Quick Settings shade and tap Edit to add SlimDroid tiles: Caffeine, Always-On Display, Game Mode, Restart SystemUI, Screenshot, Sound Mode, Animation Preset, Display Width, System Profile, and Quick Shell."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -632,7 +658,7 @@ fun QsTilesScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Animation Preset Tile Target", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Preset objetivo del tile de Animación", "Animation Preset Tile Target"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         animPresets.forEach { p ->
                             FilterChip(selected = animTileId == p.id, onClick = {
@@ -642,7 +668,7 @@ fun QsTilesScreen() {
                         }
                     }
 
-                    Text("Display Width Tile Target", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Preset objetivo del tile de Ancho DPI", "Display Width Tile Target"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         widthPresets.forEach { w ->
                             FilterChip(selected = widthTileId == w.id, onClick = {
@@ -652,7 +678,7 @@ fun QsTilesScreen() {
                         }
                     }
 
-                    Text("System Profile Tile Target", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Perfil objetivo del tile de Sistema", "System Profile Tile Target"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         profiles.forEach { prof ->
                             FilterChip(selected = profileTileId == prof.id, onClick = {
@@ -662,7 +688,7 @@ fun QsTilesScreen() {
                         }
                     }
 
-                    Text("Quick Shell Tile Command", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Comando del tile Shell rápido", "Quick Shell Tile Command"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = termCmd,
                         onValueChange = {
@@ -682,22 +708,22 @@ fun QsTilesScreen() {
 fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
     val context = LocalContext.current
     val itemsList = listOf(
-        "Developer Options" to { SetupHelper.openDeveloperOptions(context) },
-        "Wireless Debugging" to { SetupHelper.openWirelessDebugging(context) },
-        "About Phone" to { SetupHelper.openAboutPhone(context) },
-        "Notification Listener Access" to {
+        tr("Opciones de desarrollador", "Developer Options") to { SetupHelper.openDeveloperOptions(context) },
+        tr("Depuración inalámbrica", "Wireless Debugging") to { SetupHelper.openWirelessDebugging(context) },
+        tr("Acerca del teléfono", "About Phone") to { SetupHelper.openAboutPhone(context) },
+        tr("Acceso a notificaciones", "Notification Listener Access") to {
             runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
         },
-        "Battery Optimization Settings" to {
+        tr("Optimización de batería", "Battery Optimization Settings") to {
             runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
         },
-        "Display Over Other Apps" to {
+        tr("Mostrar sobre otras apps", "Display Over Other Apps") to {
             runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
         },
-        "Installed Apps Settings" to {
+        tr("Aplicaciones instaladas", "Installed Apps Settings") to {
             runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
         },
-        "Display Settings" to {
+        tr("Ajustes de pantalla", "Display Settings") to {
             runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
         }
     )
@@ -709,7 +735,7 @@ fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
     ) {
         item {
             Button(onClick = onOpenActivityLauncher, modifier = Modifier.fillMaxWidth()) {
-                Text("Open Full App Activity Launcher")
+                Text(tr("Abrir lanzador completo de actividades", "Open Full App Activity Launcher"))
             }
         }
         items(itemsList) { (label, action) ->
@@ -723,15 +749,18 @@ fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsAndBackupScreen(
     onOpenSetup: () -> Unit,
     onThemeChanged: () -> Unit,
+    onLanguageChanged: () -> Unit = {},
     updateResult: UpdateCheckResult? = null,
     onCheckUpdates: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var selectedLanguage by remember { mutableStateOf(AppLocaleManager.getLanguage(context)) }
     var pureBlack by remember { mutableStateOf(SystemSettingsManager.isPureBlack(context)) }
     var dynamicColor by remember { mutableStateOf(SystemSettingsManager.isDynamicColor(context)) }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -748,7 +777,12 @@ fun SettingsAndBackupScreen(
                         true
                     }.getOrDefault(false)
                 }
-                Toast.makeText(context, if (ok) "Backup exported successfully" else "Export failed", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    if (ok) AppLocaleManager.tr(context, "Respaldo exportado correctamente", "Backup exported successfully")
+                    else AppLocaleManager.tr(context, "Error al exportar respaldo", "Export failed"),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -764,7 +798,11 @@ fun SettingsAndBackupScreen(
                         BackupManager.importJson(context, txt)
                     }.getOrDefault(0)
                 }
-                Toast.makeText(context, "Imported $count setting entries", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    AppLocaleManager.tr(context, "Se importaron $count entradas de ajustes", "Imported $count setting entries"),
+                    Toast.LENGTH_SHORT
+                ).show()
                 onThemeChanged()
             }
         }
@@ -820,22 +858,66 @@ fun SettingsAndBackupScreen(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Privileged Execution Engine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Configure Shizuku (ADB/Root), Direct Root (su), or PC ADB Companion mode.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onOpenSetup) { Text("Configure Shizuku / Root / ADB") }
+                    Text(tr("Idioma de la aplicación", "App Language"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        tr("Sigue automáticamente el idioma de Android o elige Español / English manualmente.", "Follows Android language automatically or switch between Español and English anytime."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            AppLanguage.SYSTEM to tr("Sistema (Auto)", "System (Auto)"),
+                            AppLanguage.SPANISH to "Español",
+                            AppLanguage.ENGLISH to "English"
+                        ).forEach { (lang, label) ->
+                            FilterChip(
+                                selected = selectedLanguage == lang,
+                                onClick = {
+                                    if (selectedLanguage != lang) {
+                                        selectedLanguage = lang
+                                        AppLocaleManager.setLanguage(context, lang)
+                                        onLanguageChanged()
+                                    }
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
                 }
             }
         }
 
         item {
-            ToggleRow("Material You Dynamic Color", "Android 12+ wallpaper color palette", dynamicColor) { v ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Motor de ejecución privilegiada", "Privileged Execution Engine"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        tr("Configura Shizuku (ADB/Root), Root directo (su) o el modo ADB por PC.", "Configure Shizuku (ADB/Root), Direct Root (su), or PC ADB Companion mode."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onOpenSetup) { Text(tr("Configurar Shizuku / Root / ADB", "Configure Shizuku / Root / ADB")) }
+                }
+            }
+        }
+
+        item {
+            ToggleRow(
+                tr("Color dinámico Material You", "Material You Dynamic Color"),
+                tr("Paleta de colores del fondo de pantalla (Android 12+)", "Android 12+ wallpaper color palette"),
+                dynamicColor
+            ) { v ->
                 dynamicColor = v
                 SystemSettingsManager.setDynamicColor(context, v)
                 onThemeChanged()
             }
         }
         item {
-            ToggleRow("Pure Black AMOLED Dark Theme", "True #000000 background in dark mode", pureBlack) { v ->
+            ToggleRow(
+                tr("Tema oscuro negro puro AMOLED", "Pure Black AMOLED Dark Theme"),
+                tr("Fondo #000000 real en modo oscuro", "True #000000 background in dark mode"),
+                pureBlack
+            ) { v ->
                 pureBlack = v
                 SystemSettingsManager.setPureBlack(context, v)
                 onThemeChanged()
@@ -845,14 +927,21 @@ fun SettingsAndBackupScreen(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Backup & Restore Configuration", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Export or import all presets, profiles, debloat history, terminal scripts, and notification rules as JSON.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Respaldar y restaurar configuración", "Backup & Restore Configuration"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        tr(
+                            "Exporta o importa todos los presets, perfiles, historial del debloater, scripts de terminal y reglas de notificación en formato JSON.",
+                            "Export or import all presets, profiles, debloat history, terminal scripts, and notification rules as JSON."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { exportLauncher.launch("SlimDroid-backup.json") }, modifier = Modifier.weight(1f)) {
-                            Text("Export JSON")
+                            Text(tr("Exportar JSON", "Export JSON"))
                         }
                         OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.weight(1f)) {
-                            Text("Import JSON")
+                            Text(tr("Importar JSON", "Import JSON"))
                         }
                     }
                 }
@@ -865,16 +954,19 @@ fun SettingsAndBackupScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("System Reset Manager", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(tr("Restablecer ajustes del sistema", "System Reset Manager"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
                     Text(
-                        "Reverts animations, DPI, refresh rate, status bar icons, Monet colors, HWUI tweaks, Doze constants, ANGLE overrides, and revoked permissions back to Android stock defaults.",
+                        tr(
+                            "Revierte animaciones, DPI, tasa de refresco, iconos de barra de estado, colores Monet, ajustes HWUI, constantes Doze, drivers ANGLE y permisos revocados a valores de fábrica.",
+                            "Reverts animations, DPI, refresh rate, status bar icons, Monet colors, HWUI tweaks, Doze constants, ANGLE overrides, and revoked permissions back to Android stock defaults."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Button(
                         onClick = { showResetConfirm = true },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) { Text("Revert All System Tweaks") }
+                    ) { Text(tr("Revertir todos los ajustes", "Revert All System Tweaks")) }
                 }
             }
         }
@@ -883,8 +975,15 @@ fun SettingsAndBackupScreen(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text("Revert all system tweaks?") },
-            text = { Text("This will restore stock Android values across display, HWUI, battery/Doze, developer options, and revoked permissions.") },
+            title = { Text(tr("¿Revertir todos los ajustes del sistema?", "Revert all system tweaks?")) },
+            text = {
+                Text(
+                    tr(
+                        "Esto restaurará los valores stock de Android en pantalla, HWUI, batería/Doze, opciones de desarrollador y permisos revocados.",
+                        "This will restore stock Android values across display, HWUI, battery/Doze, developer options, and revoked permissions."
+                    )
+                )
+            },
             confirmButton = {
                 Button(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -892,12 +991,16 @@ fun SettingsAndBackupScreen(
                         showResetConfirm = false
                         scope.launch {
                             val steps = withContext(Dispatchers.IO) { SystemResetManager.revertEverything(context) }
-                            Toast.makeText(context, "Reverted $steps subsystem(s)", Toast.LENGTH_LONG).show()
+                            Toast.makeText(
+                                context,
+                                AppLocaleManager.tr(context, "Se revirtieron $steps subsistema(s)", "Reverted $steps subsystem(s)"),
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
-                ) { Text("Revert Everything") }
+                ) { Text(tr("Revertir todo", "Revert Everything")) }
             },
-            dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
     }
 }

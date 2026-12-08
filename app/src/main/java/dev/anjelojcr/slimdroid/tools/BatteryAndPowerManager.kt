@@ -12,77 +12,100 @@ data class DozePreset(
     val id: String,
     val name: String,
     val description: String,
-    val constants: String?
-)
+    val constants: String?,
+    val nameEs: String = name,
+    val descriptionEs: String = description
+) {
+    fun displayName(es: Boolean): String = if (es) nameEs else name
+}
 
 data class BatterySaverPreset(
     val id: String,
     val name: String,
     val description: String,
-    val constants: String?
-)
+    val constants: String?,
+    val nameEs: String = name,
+    val descriptionEs: String = description
+) {
+    fun displayName(es: Boolean): String = if (es) nameEs else name
+}
 
 data class BatteryPolicyItem(
     val key: String,
     val namespace: String,
     val label: String,
     val description: String,
-    val defaultValue: Int = 0
-)
+    val defaultValue: Int = 0,
+    val labelEs: String = label,
+    val descriptionEs: String = description
+) {
+    fun displayLabel(es: Boolean): String = if (es) labelEs else label
+    fun displayDesc(es: Boolean): String = if (es) descriptionEs else description
+}
 
 object BatteryTweaksManager {
     private const val KEY_DEVICE_IDLE_CONSTANTS = "device_idle_constants"
     private const val KEY_BATTERY_SAVER_CONSTANTS = "battery_saver_constants"
 
     val dozePresets: List<DozePreset> = listOf(
-        DozePreset("stock", "Stock Android", "Default OEM Doze timing", null),
+        DozePreset("stock", "Stock Android", "Default OEM Doze timing", null, "Android stock", "Tiempos Doze por defecto del fabricante"),
         DozePreset(
             "balanced",
             "Balanced Doze",
             "Enters Light Doze in 3 min, Deep Doze in 15 min",
-            "light_after_inactive_to=180000,light_pre_idle_to=180000,inactive_to=900000,sensing_to=0,locating_to=0,motion_inactive_to=0"
+            "light_after_inactive_to=180000,light_pre_idle_to=180000,inactive_to=900000,sensing_to=0,locating_to=0,motion_inactive_to=0",
+            "Doze equilibrado",
+            "Entra en Doze ligero en 3 min y profundo en 15 min"
         ),
         DozePreset(
             "aggressive",
             "Aggressive Doze",
             "Enters Light Doze in 60s, Deep Doze in 5 min (ignores motion)",
-            "light_after_inactive_to=60000,light_pre_idle_to=60000,inactive_to=300000,sensing_to=0,locating_to=0,location_accuracy=20.0,motion_inactive_to=0,idle_after_inactive_to=0"
+            "light_after_inactive_to=60000,light_pre_idle_to=60000,inactive_to=300000,sensing_to=0,locating_to=0,location_accuracy=20.0,motion_inactive_to=0,idle_after_inactive_to=0",
+            "Doze agresivo",
+            "Doze ligero en 60s y profundo en 5 min (ignora movimiento)"
         ),
         DozePreset(
             "ultra",
             "Ultra Deep Doze",
             "Immediate deep idle 30s after screen off",
-            "light_after_inactive_to=30000,light_pre_idle_to=30000,inactive_to=30000,sensing_to=0,locating_to=0,motion_inactive_to=0,idle_after_inactive_to=0"
+            "light_after_inactive_to=30000,light_pre_idle_to=30000,inactive_to=30000,sensing_to=0,locating_to=0,motion_inactive_to=0,idle_after_inactive_to=0",
+            "Doze ultraprofundo",
+            "Reposo profundo a los 30s de apagar la pantalla"
         )
     )
 
     val saverPresets: List<BatterySaverPreset> = listOf(
-        BatterySaverPreset("stock", "Stock Saver", "Default Android Battery Saver profile", null),
+        BatterySaverPreset("stock", "Stock Saver", "Default Android Battery Saver profile", null, "Ahorro stock", "Perfil de ahorro por defecto de Android"),
         BatterySaverPreset(
             "light_saver",
             "Gentle Saver",
             "Reduces background sync without killing animations or GPS",
-            "animation_disabled=false,gps_mode=0,vibration_disabled=false,soundtrigger_disabled=false"
+            "animation_disabled=false,gps_mode=0,vibration_disabled=false,soundtrigger_disabled=false",
+            "Ahorro suave",
+            "Reduce sincronización sin quitar animaciones ni GPS"
         ),
         BatterySaverPreset(
             "max_saver",
             "Extreme Saver",
             "Disables animations, vibration, AOD, full backup & background data",
-            "animation_disabled=true,vibration_disabled=true,aod_disabled=true,fullbackup_deferred=true,keyvaluebackup_deferred=true,datasaver_disabled=false,launch_boost_disabled=true"
+            "animation_disabled=true,vibration_disabled=true,aod_disabled=true,fullbackup_deferred=true,keyvaluebackup_deferred=true,datasaver_disabled=false,launch_boost_disabled=true",
+            "Ahorro extremo",
+            "Desactiva animaciones, vibración, AOD, copias y datos en segundo plano"
         )
     )
 
     val policyItems: List<BatteryPolicyItem> = listOf(
-        BatteryPolicyItem("low_power", "global", "Battery Saver Active", "Toggle Android Battery Saver immediately", 0),
-        BatteryPolicyItem("low_power_sticky", "global", "Sticky Battery Saver", "Keep Battery Saver active across reboots", 0),
-        BatteryPolicyItem("adaptive_battery_management_enabled", "global", "Adaptive Battery", "AI app standby bucket management", 1),
-        BatteryPolicyItem("app_standby_enabled", "global", "App Standby", "Restrict rarely-used background apps", 1),
-        BatteryPolicyItem("app_auto_restriction_enabled", "global", "Auto-Restrict High Drain Apps", "Automatically throttle misbehaving apps", 1),
-        BatteryPolicyItem("cached_apps_freezer", "global", "Cached Apps Freezer", "Freeze cached processes to save CPU/RAM", 1),
-        BatteryPolicyItem("ble_scan_always_enabled", "global", "BLE Background Scanning", "Disable to save standby battery", 0),
-        BatteryPolicyItem("adaptive_charging_enabled", "secure", "Adaptive Charging", "Slow overnight charging to extend battery lifespan", 1),
-        BatteryPolicyItem("charging_sounds_enabled", "secure", "Charging Sounds", "Play sound when plugging charger", 1),
-        BatteryPolicyItem("charging_vibration_enabled", "secure", "Charging Vibration", "Vibrate when plugging charger", 1)
+        BatteryPolicyItem("low_power", "global", "Battery Saver Active", "Toggle Android Battery Saver immediately", 0, "Ahorro de batería activo", "Activa o desactiva el ahorro de batería al instante"),
+        BatteryPolicyItem("low_power_sticky", "global", "Sticky Battery Saver", "Keep Battery Saver active across reboots", 0, "Ahorro persistente", "Mantiene el ahorro de batería tras reiniciar"),
+        BatteryPolicyItem("adaptive_battery_management_enabled", "global", "Adaptive Battery", "AI app standby bucket management", 1, "Batería adaptable", "Gestión inteligente de apps en reposo"),
+        BatteryPolicyItem("app_standby_enabled", "global", "App Standby", "Restrict rarely-used background apps", 1, "Apps en reposo", "Restringe apps poco usadas en segundo plano"),
+        BatteryPolicyItem("app_auto_restriction_enabled", "global", "Auto-Restrict High Drain Apps", "Automatically throttle misbehaving apps", 1, "Restringir apps de alto consumo", "Limita automáticamente apps que consumen mucha batería"),
+        BatteryPolicyItem("cached_apps_freezer", "global", "Cached Apps Freezer", "Freeze cached processes to save CPU/RAM", 1, "Congelador de apps en caché", "Congela procesos en caché para ahorrar CPU y RAM"),
+        BatteryPolicyItem("ble_scan_always_enabled", "global", "BLE Background Scanning", "Disable to save standby battery", 0, "Escaneo Bluetooth (BLE) en fondo", "Desactívalo para ahorrar batería en reposo"),
+        BatteryPolicyItem("adaptive_charging_enabled", "secure", "Adaptive Charging", "Slow overnight charging to extend battery lifespan", 1, "Carga adaptable", "Carga nocturna controlada para cuidar la batería"),
+        BatteryPolicyItem("charging_sounds_enabled", "secure", "Charging Sounds", "Play sound when plugging charger", 1, "Sonido al cargar", "Reproduce sonido al conectar el cargador"),
+        BatteryPolicyItem("charging_vibration_enabled", "secure", "Charging Vibration", "Vibrate when plugging charger", 1, "Vibración al cargar", "Vibra al conectar el cargador")
     )
 
     fun getDeviceIdleConstants(context: Context): String? =
