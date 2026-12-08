@@ -7,19 +7,29 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Badge
@@ -29,9 +39,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -42,11 +51,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.R
 import dev.anjelojcr.slimdroid.core.AppUpdater
@@ -87,6 +99,7 @@ import dev.anjelojcr.slimdroid.ui.screens.HomeDashboardScreen
 import dev.anjelojcr.slimdroid.ui.screens.HotspotManagerScreen
 import dev.anjelojcr.slimdroid.ui.screens.LinkCleanerScreen
 import dev.anjelojcr.slimdroid.ui.screens.LiveActivityScreen
+import dev.anjelojcr.slimdroid.ui.screens.MaintenanceScreen
 import dev.anjelojcr.slimdroid.ui.screens.NfcToolsScreen
 import dev.anjelojcr.slimdroid.ui.screens.NotifyHubScreen
 import dev.anjelojcr.slimdroid.ui.screens.OptimizerScreen
@@ -113,8 +126,11 @@ import kotlinx.coroutines.withContext
 
 enum class MainTab(val labelEs: String, val labelEn: String, val icon: ImageVector) {
     HOME("Inicio", "Home", Icons.Filled.Home),
+    MAINTENANCE("Mantenimiento", "Maintenance", Icons.Filled.AutoFixHigh),
+    SYSTEM_METER("Medidor", "Meter", Icons.Filled.Speed),
+    DEVELOPER("Desarrollador", "Developer", Icons.Filled.Code),
     DEBLOATER("Debloater", "Debloater", Icons.Filled.DeleteSweep),
-    TOOLS("Herram.", "Tools", Icons.Filled.Build),
+    TOOLS("Herramientas", "Tools", Icons.Filled.Build),
     BATTERY("Batería", "Battery", Icons.Filled.BatteryChargingFull),
     SHELL("Shell", "Shell", Icons.Filled.Terminal);
 
@@ -134,6 +150,7 @@ fun SlimDroidRoot(
 
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var activeTool by remember { mutableStateOf<ToolRoute?>(null) }
+    var openExclusionsTab by remember { mutableStateOf(false) }
     var showSetupDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
@@ -169,6 +186,7 @@ fun SlimDroidRoot(
 
     BackHandler(enabled = activeTool != null) {
         activeTool = null
+        openExclusionsTab = false
     }
 
     Scaffold(
@@ -177,20 +195,30 @@ fun SlimDroidRoot(
             TopAppBar(
                 navigationIcon = {
                     if (tool != null) {
-                        IconButton(onClick = { activeTool = null }) {
+                        IconButton(onClick = {
+                            activeTool = null
+                            openExclusionsTab = false
+                        }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Atrás", "Back"))
                         }
                     }
                 },
                 title = {
                     if (tool != null) {
-                        Text(tool.title(es), fontWeight = FontWeight.Bold)
+                        Text(
+                            text = tool.title(es),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     } else {
                         Column {
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             StatusPill(
                                 label = when (backendStatus) {
@@ -241,17 +269,11 @@ fun SlimDroidRoot(
         },
         bottomBar = {
             if (activeTool == null) {
-                NavigationBar {
-                    MainTab.entries.forEach { tab ->
-                        val tabLabel = tab.label(es)
-                        NavigationBarItem(
-                            selected = currentTab == tab,
-                            onClick = { currentTab = tab },
-                            icon = { Icon(tab.icon, contentDescription = tabLabel) },
-                            label = { Text(tabLabel) }
-                        )
-                    }
-                }
+                ScrollableFloatingDock(
+                    selectedTab = currentTab,
+                    es = es,
+                    onSelectTab = { currentTab = it }
+                )
             }
         }
     ) { innerPadding ->
@@ -268,7 +290,7 @@ fun SlimDroidRoot(
                     ToolRoute.COMPILE_BOOSTER -> CompileBoosterScreen()
                     ToolRoute.DEBLOATER -> DebloaterScreen(shizukuSignal = shizukuSignal, embedded = true)
                     ToolRoute.PERMISSIONS -> PermissionsScreen()
-                    ToolRoute.AUTO_FORCE_STOP -> AutoForceStopScreen()
+                    ToolRoute.AUTO_FORCE_STOP -> AutoForceStopScreen(initialExclusionsTab = openExclusionsTab)
                     ToolRoute.STANDBY_BUCKETS -> AppStandbyBucketsScreen()
                     ToolRoute.ACTIVITY_HISTORY -> ActivityHistoryScreen()
                     ToolRoute.DATA_LIMITS -> DataLimitsScreen()
@@ -329,12 +351,25 @@ fun SlimDroidRoot(
             } else {
                 when (currentTab) {
                     MainTab.HOME -> HomeDashboardScreen()
+                    MainTab.MAINTENANCE -> MaintenanceScreen(
+                        onOpenExclusions = {
+                            openExclusionsTab = true
+                            activeTool = ToolRoute.AUTO_FORCE_STOP
+                        },
+                        onOpenWhatsAppCleaner = {
+                            activeTool = ToolRoute.WHATSAPP_CLEANER
+                        }
+                    )
+                    MainTab.SYSTEM_METER -> OptimizerScreen()
+                    MainTab.DEVELOPER -> DeveloperScreen()
                     MainTab.DEBLOATER -> DebloaterScreen(shizukuSignal = shizukuSignal, embedded = true)
                     MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected ->
-                        if (selected == ToolRoute.DEBLOATER) {
-                            currentTab = MainTab.DEBLOATER
-                        } else {
-                            activeTool = selected
+                        openExclusionsTab = false
+                        when (selected) {
+                            ToolRoute.DEBLOATER -> currentTab = MainTab.DEBLOATER
+                            ToolRoute.DEVELOPER -> currentTab = MainTab.DEVELOPER
+                            ToolRoute.OPTIMIZER -> currentTab = MainTab.SYSTEM_METER
+                            else -> activeTool = selected
                         }
                     })
                     MainTab.BATTERY -> BatteryHubTab()
@@ -387,6 +422,73 @@ fun SlimDroidRoot(
 }
 
 @Composable
+private fun ScrollableFloatingDock(
+    selectedTab: MainTab,
+    es: Boolean,
+    onSelectTab: (MainTab) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val selectedIndex = MainTab.entries.indexOf(selectedTab).coerceAtLeast(0)
+
+    LaunchedEffect(selectedIndex) {
+        runCatching {
+            listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
+        }
+    }
+
+    Surface(
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+        ) {
+            itemsIndexed(MainTab.entries, key = { _, t -> t.name }) { _, tab ->
+                val isSelected = tab == selectedTab
+                val bg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+                val fg = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = bg,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { onSelectTab(tab) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label(es),
+                            tint = fg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = tab.label(es),
+                            color = fg,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BatteryHubTab() {
     var sub by remember { mutableIntStateOf(0) }
     val tabs = listOf(
@@ -404,7 +506,11 @@ private fun BatteryHubTab() {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             tabs.forEachIndexed { idx, label ->
-                FilterChip(selected = sub == idx, onClick = { sub = idx }, label = { Text(label) })
+                FilterChip(
+                    selected = sub == idx,
+                    onClick = { sub = idx },
+                    label = { Text(label, maxLines = 1, softWrap = false) }
+                )
             }
         }
         Box(modifier = Modifier.weight(1f)) {
@@ -435,7 +541,11 @@ private fun PowerAutomationHubTab() {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             tabs.forEachIndexed { idx, label ->
-                FilterChip(selected = sub == idx, onClick = { sub = idx }, label = { Text(label) })
+                FilterChip(
+                    selected = sub == idx,
+                    onClick = { sub = idx },
+                    label = { Text(label, maxLines = 1, softWrap = false) }
+                )
             }
         }
         Box(modifier = Modifier.weight(1f)) {

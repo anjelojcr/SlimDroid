@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
@@ -101,13 +102,15 @@ fun WifiPasswordsScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(net.ssid, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                        Text(net.ssid, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             net.password ?: "(${net.security})",
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     net.password?.let { pwd ->
@@ -165,13 +168,21 @@ fun HotspotManagerScreen() {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Monitor de Zona Wi-Fi y Tethering", "Hotspot & Tethering Monitor"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(summary, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { scope.launch { refresh() } }) { Text(tr("Actualizar", "Refresh")) }
-                        OutlinedButton(onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f),
+                            onClick = { scope.launch { refresh() } }
+                        ) { Text(tr("Actualizar", "Refresh"), maxLines = 1, softWrap = false) }
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
                             }
-                        }) { Text(tr("Ajustes de red", "System Settings")) }
+                        ) { Text(tr("Ajustes red", "Net Settings"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
@@ -282,8 +293,8 @@ fun WhatsAppCleanerScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(cat.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                        Text(cat.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             tr("${cat.fileCount} archivos · ${Formatter.formatShortFileSize(context, cat.totalBytes)}", "${cat.fileCount} files · ${Formatter.formatShortFileSize(context, cat.totalBytes)}"),
                             style = MaterialTheme.typography.bodySmall,
@@ -342,9 +353,11 @@ fun LinkCleanerScreen() {
                         label = { Text(tr("Pegar URL", "Paste URL")) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             enabled = input.isNotBlank() && !resolving,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f),
                             onClick = {
                                 scope.launch {
                                     resolving = true
@@ -352,15 +365,16 @@ fun LinkCleanerScreen() {
                                     resolving = false
                                 }
                             }
-                        ) { Text(tr("Expandir y limpiar", "Unwrap & Clean")) }
+                        ) { Text(tr("Expandir y limpiar", "Unwrap & Clean"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         OutlinedButton(
                             enabled = cleaned.isNotBlank(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             onClick = {
                                 val cm = context.getSystemService(ClipboardManager::class.java)
                                 cm?.setPrimaryClip(ClipData.newPlainText("Clean URL", cleaned))
                                 Toast.makeText(context, AppLocaleManager.tr(context, "URL limpia copiada", "Cleaned URL copied"), Toast.LENGTH_SHORT).show()
                             }
-                        ) { Text(tr("Copiar", "Copy")) }
+                        ) { Text(tr("Copiar", "Copy"), maxLines = 1, softWrap = false) }
                     }
                     if (cleaned.isNotBlank()) {
                         Text(cleaned, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -392,7 +406,7 @@ fun OtpCopierScreen() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(tr("Autocopiador de códigos OTP", "OTP Auto-Copier"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(
                                 tr(
@@ -432,7 +446,13 @@ fun OtpCopierScreen() {
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Códigos capturados recientes (${history.size})", "Recent Captured Codes (${history.size})"), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    tr("Códigos capturados (${history.size})", "Captured Codes (${history.size})"),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
                 if (history.isNotEmpty()) {
                     TextButton(onClick = {
                         OtpCopierManager.clearHistory(context)
@@ -467,20 +487,27 @@ fun ScreenshotActionsScreen() {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    scope.launch {
-                        val path = withContext(Dispatchers.IO) { ScreenshotManager.captureViaShell() }
-                        Toast.makeText(
-                            context,
-                            if (path != null) AppLocaleManager.tr(context, "Capturada: $path", "Captured $path")
-                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        reload()
-                    }
-                }, modifier = Modifier.weight(1f)) { Text(tr("Capturar pantalla", "Capture Screen")) }
-                OutlinedButton(onClick = { scope.launch { reload() } }) { Text(tr("Actualizar", "Refresh")) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    onClick = {
+                        scope.launch {
+                            val path = withContext(Dispatchers.IO) { ScreenshotManager.captureViaShell() }
+                            Toast.makeText(
+                                context,
+                                if (path != null) AppLocaleManager.tr(context, "Capturada: $path", "Captured $path")
+                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            reload()
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(tr("Capturar pantalla", "Capture Screen"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                OutlinedButton(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    onClick = { scope.launch { reload() } }
+                ) { Text(tr("Actualizar", "Refresh"), maxLines = 1, softWrap = false) }
             }
         }
 
@@ -495,8 +522,8 @@ fun ScreenshotActionsScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(shot.file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                        Text(shot.file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(Formatter.formatShortFileSize(context, shot.sizeBytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = {

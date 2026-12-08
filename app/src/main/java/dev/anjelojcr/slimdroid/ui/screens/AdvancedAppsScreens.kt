@@ -330,16 +330,22 @@ fun ActivityHistoryScreen() {
                             tr("Concede el permiso GET_USAGE_STATS para leer estadísticas de uso e historial de actividades.", "Grant GET_USAGE_STATS permission to inspect app usage and activity history."),
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                scope.launch {
-                                    val ok = withContext(Dispatchers.IO) { ActivityHistoryManager.grantUsageAccessViaShell(context) }
-                                    if (ok) reload()
-                                    else ActivityHistoryManager.openUsageAccessSettings(context)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                onClick = {
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) { ActivityHistoryManager.grantUsageAccessViaShell(context) }
+                                        if (ok) reload()
+                                        else ActivityHistoryManager.openUsageAccessSettings(context)
+                                    }
                                 }
-                            }) { Text(tr("Conceder (Shizuku/Root)", "Grant via Shell")) }
-                            OutlinedButton(onClick = { ActivityHistoryManager.openUsageAccessSettings(context) }) {
-                                Text(tr("Abrir ajustes", "Open Settings"))
+                            ) { Text(tr("Conceder (Shizuku/Root)", "Grant via Shell"), maxLines = 1, softWrap = false) }
+                            OutlinedButton(
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                onClick = { ActivityHistoryManager.openUsageAccessSettings(context) }
+                            ) {
+                                Text(tr("Abrir ajustes", "Open Settings"), maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -356,18 +362,22 @@ fun ActivityHistoryScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
-                            Text(tr("Tiempo total registrado", "Total Tracked Screen Time"), style = MaterialTheme.typography.labelMedium)
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(tr("Tiempo total registrado", "Total Tracked Screen Time"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 ActivityHistoryManager.formatDuration(totalScreenMs),
                                 style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                         }
-                        OutlinedButton(onClick = { scope.launch { reload() } }) {
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = { scope.launch { reload() } }
+                        ) {
                             Icon(Icons.Filled.Refresh, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("Actualizar", "Refresh"))
+                            Text(tr("Actualizar", "Refresh"), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -484,7 +494,7 @@ fun DataLimitsScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(tr("Ahorro de datos global", "Global Data Saver"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
                             tr("${state.blacklistedUids.size} restringida(s) · ${state.whitelistedUids.size} en lista blanca", "${state.blacklistedUids.size} restricted · ${state.whitelistedUids.size} whitelisted"),
@@ -662,10 +672,13 @@ fun AppOpsScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             AppIconView(packageName = app.packageName, size = 38.dp)
                             Column(Modifier.weight(1f)) {
-                                Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(app.packageName, style = MaterialTheme.typography.bodySmall)
+                                Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(app.packageName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            TextButton(onClick = { selectedApp = null }) { Text(tr("Cambiar app", "Change")) }
+                            TextButton(
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                onClick = { selectedApp = null }
+                            ) { Text(tr("Cambiar", "Change"), maxLines = 1, softWrap = false) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
@@ -702,7 +715,14 @@ fun AppOpsScreen() {
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(entry.opName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(
+                                entry.opName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
                             StatusPill(
                                 label = entry.mode.uppercase(),
                                 tone = when (entry.mode) {
@@ -818,8 +838,8 @@ fun ApkIconChangerScreen() {
                                 )
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(target.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(target.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(target.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(target.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 TextButton(onClick = { selectedApp = null; pickedBitmap = null }) {
                                     Text(tr("Elegir otra app", "Pick another app"))
                                 }

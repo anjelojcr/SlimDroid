@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -188,11 +190,15 @@ fun ApkInstallerScreen() {
                     )
                     OutlinedButton(
                         onClick = { picker.launch(arrayOf("*/*")) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (selectedUris.isEmpty()) tr("Seleccionar archivo(s) .apk / .apks / .zip", "Select .apk / .apks / .zip File(s)")
-                            else tr("${selectedUris.size} archivo(s) seleccionado(s)", "${selectedUris.size} file(s) selected")
+                            if (selectedUris.isEmpty()) tr("Elegir .apk / .apks / .zip", "Select .apk / .apks / .zip")
+                            else tr("${selectedUris.size} archivo(s) seleccionado(s)", "${selectedUris.size} file(s) selected"),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -276,19 +282,32 @@ fun PermissionsScreen() {
                         Text(
                             tr("$revokedCount permiso(s) revocado(s)", "$revokedCount revoked permission(s)"),
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val count = withContext(Dispatchers.IO) { PermissionsManager.regrantAllRevoked(context) }
-                                revokedCount = PermissionsManager.getRevokedRecords(context).size
-                                Toast.makeText(
-                                    context,
-                                    AppLocaleManager.tr(context, "Se reconcedieron $count permiso(s)", "Re-granted $count permission(s)"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            onClick = {
+                                scope.launch {
+                                    val count = withContext(Dispatchers.IO) { PermissionsManager.regrantAllRevoked(context) }
+                                    revokedCount = PermissionsManager.getRevokedRecords(context).size
+                                    Toast.makeText(
+                                        context,
+                                        AppLocaleManager.tr(context, "Se reconcedieron $count permiso(s)", "Re-granted $count permission(s)"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
-                        }) { Text(tr("Reconceder todo", "Re-grant All")) }
+                        ) {
+                            Text(
+                                tr("Reconceder", "Re-grant All"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -325,17 +344,22 @@ fun PermissionsScreen() {
                 ) {
                     AppIconView(packageName = app.packageName, contentDescription = app.label)
                     Column(Modifier.weight(1f)) {
-                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (autoRevoke) StatusPill(tr("Autorevocar al salir", "Auto-revoke on exit"), StatusTone.WARNING)
                     }
-                    TextButton(onClick = {
-                        PermissionsManager.setAutoDisablePackage(context, app.packageName, !autoRevoke)
-                        autoDisableSet = PermissionsManager.getAutoDisablePackages(context)
-                    }) {
+                    TextButton(
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        onClick = {
+                            PermissionsManager.setAutoDisablePackage(context, app.packageName, !autoRevoke)
+                            autoDisableSet = PermissionsManager.getAutoDisablePackages(context)
+                        }
+                    ) {
                         Text(
-                            if (autoRevoke) tr("Dejar de vigilar", "Unwatch")
-                            else tr("Autorevocar", "Auto-Revoke")
+                            if (autoRevoke) tr("Quitar", "Unwatch")
+                            else tr("Vigilar", "Watch"),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -358,7 +382,13 @@ fun PermissionsScreen() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(p.name.substringAfterLast('.'), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                Text(
+                                    p.name.substringAfterLast('.'),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
                                 Switch(
                                     checked = p.granted,
                                     onCheckedChange = { grant ->
@@ -387,15 +417,16 @@ fun PermissionsScreen() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AutoForceStopScreen() {
+fun AutoForceStopScreen(initialExclusionsTab: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var apps by remember { mutableStateOf<List<InstalledAppSummary>>(emptyList()) }
     var targets by remember { mutableStateOf(AutoForceStopManager.getTargets(context)) }
     var exclusions by remember { mutableStateOf(AutoForceStopManager.getExclusions(context)) }
-    var showExclusionsTab by remember { mutableStateOf(false) }
+    var showExclusionsTab by remember(initialExclusionsTab) { mutableStateOf(initialExclusionsTab) }
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
@@ -429,8 +460,16 @@ fun AutoForceStopScreen() {
                                     ).show()
                                 }
                             },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f)
-                        ) { Text(tr("Detener (${targets.size})", "Stop Tracked (${targets.size})")) }
+                        ) {
+                            Text(
+                                tr("Detener (${targets.size})", "Stop (${targets.size})"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
@@ -442,12 +481,20 @@ fun AutoForceStopScreen() {
                                     ).show()
                                 }
                             },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f)
-                        ) { Text(tr("Cerrar el resto", "Close All Others")) }
+                        ) {
+                            Text(
+                                tr("Cerrar resto", "Close Others"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !showExclusionsTab, onClick = { showExclusionsTab = false }, label = { Text(tr("Lista Auto-Stop", "Auto-Stop List")) })
-                        FilterChip(selected = showExclusionsTab, onClick = { showExclusionsTab = true }, label = { Text(tr("Exclusiones (${exclusions.size})", "Close Exclusions (${exclusions.size})")) })
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(selected = !showExclusionsTab, onClick = { showExclusionsTab = false }, label = { Text(tr("Auto-Stop (${targets.size})", "Auto-Stop (${targets.size})"), maxLines = 1) })
+                        FilterChip(selected = showExclusionsTab, onClick = { showExclusionsTab = true }, label = { Text(tr("Exclusiones (${exclusions.size})", "Exclusions (${exclusions.size})"), maxLines = 1) })
                     }
                 }
             }
@@ -474,20 +521,23 @@ fun AutoForceStopScreen() {
                 ) {
                     AppIconView(packageName = app.packageName, contentDescription = app.label)
                     Column(Modifier.weight(1f)) {
-                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    TextButton(onClick = {
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.forceStopApp(app.packageName) }
-                            Toast.makeText(
-                                context,
-                                if (ok) AppLocaleManager.tr(context, "Detenida ${app.label}", "Stopped ${app.label}")
-                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                    TextButton(
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        onClick = {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.forceStopApp(app.packageName) }
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Detenida ${app.label}", "Stopped ${app.label}")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
-                    }) { Text(tr("Detener", "Stop")) }
+                    ) { Text(tr("Parar", "Stop"), maxLines = 1, softWrap = false) }
                     Checkbox(
                         checked = checked,
                         onCheckedChange = { v ->
@@ -559,8 +609,8 @@ fun ActivityLauncherScreen() {
                 ) {
                     AppIconView(packageName = app.packageName, contentDescription = app.label)
                     Column(Modifier.weight(1f)) {
-                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -579,8 +629,8 @@ fun ActivityLauncherScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(act.className.substringAfterLast('.'), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(act.className.substringAfterLast('.'), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     if (act.exported) tr("Exportada", "Exported") else tr("Oculta (Shizuku/Root)", "Hidden (Shizuku/Root)"),
                                     style = MaterialTheme.typography.labelSmall,

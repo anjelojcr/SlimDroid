@@ -254,7 +254,7 @@ fun HomeDashboardScreen() {
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         QuickDashboardTile(
-                            label = if (caffeineActive) tr("Cafeína ON", "Caffeine ON") else tr("Cafeína", "Caffeine"),
+                            label = tr("Cafeína", "Caffeine"),
                             icon = Icons.Filled.Coffee,
                             accent = CategoryAccents.Automation,
                             active = caffeineActive,
@@ -282,7 +282,7 @@ fun HomeDashboardScreen() {
                             modifier = Modifier.weight(1f)
                         )
                         QuickDashboardTile(
-                            label = tr("Modo Juego", "Game Mode"),
+                            label = tr("Juegos", "Game"),
                             icon = Icons.Filled.SportsEsports,
                             accent = CategoryAccents.Performance,
                             active = gameModeActive,
@@ -300,7 +300,7 @@ fun HomeDashboardScreen() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         QuickDashboardTile(
-                            label = tr("Liberar RAM", "Boost RAM"),
+                            label = tr("RAM", "RAM"),
                             icon = Icons.Filled.Bolt,
                             accent = CategoryAccents.Device,
                             active = false,
@@ -337,7 +337,7 @@ fun HomeDashboardScreen() {
                             modifier = Modifier.weight(1f)
                         )
                         QuickDashboardTile(
-                            label = tr("Reset Rotac.", "Reset Rot."),
+                            label = tr("Rotación", "Rotation"),
                             icon = Icons.Filled.ScreenRotation,
                             accent = CategoryAccents.Connectivity,
                             active = false,
@@ -380,8 +380,11 @@ fun HomeDashboardScreen() {
                             accent = CategoryAccents.Apps,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { applyScales(1f, 1f, 1f) }) {
-                            Text(tr("1.0x", "Reset 1.0x"))
+                        TextButton(
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            onClick = { applyScales(1f, 1f, 1f) }
+                        ) {
+                            Text(tr("1.0x", "1.0x"), maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -414,9 +417,12 @@ fun HomeDashboardScreen() {
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
-                            TextButton(onClick = { previewToggled = !previewToggled }) {
+                            TextButton(
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                onClick = { previewToggled = !previewToggled }
+                            ) {
                                 Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
-                                Text(tr("Probar", "Preview"))
+                                Text(tr("Probar", "Preview"), maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -444,14 +450,18 @@ fun HomeDashboardScreen() {
                     ) {
                         Button(
                             onClick = { applyScales(windowScale, transitionScale, animatorScale) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(tr("Aplicar escalas", "Apply Scales"))
+                            Text(tr("Aplicar escalas", "Apply Scales"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
-                        OutlinedButton(onClick = { showSaveAnimDialog = true }) {
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = { showSaveAnimDialog = true }
+                        ) {
                             Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("Guardar", "Save Preset"))
+                            Text(tr("Guardar", "Save"), maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -466,17 +476,22 @@ fun HomeDashboardScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     "W:${fmt(preset.windowScale)}x · T:${fmt(preset.transitionScale)}x · A:${fmt(preset.animatorScale)}x",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            TextButton(onClick = {
-                                applyScales(preset.windowScale, preset.transitionScale, preset.animatorScale)
-                            }) { Text(tr("Aplicar", "Apply")) }
+                            TextButton(
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                onClick = {
+                                    applyScales(preset.windowScale, preset.transitionScale, preset.animatorScale)
+                                }
+                            ) { Text(tr("Aplicar", "Apply"), maxLines = 1, softWrap = false) }
                             IconButton(onClick = {
                                 animPresets = animPresets.filterNot { it.id == preset.id }
                                 SystemSettingsManager.saveAnimationPresets(context, animPresets)
@@ -550,21 +565,24 @@ fun HomeDashboardScreen() {
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        Button(onClick = {
-                            val target = widthInput.toIntOrNull()
-                                ?.coerceIn(SystemSettingsManager.MIN_SMALLEST_WIDTH, SystemSettingsManager.MAX_SMALLEST_WIDTH)
-                                ?: widthDp
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { SystemSettingsManager.applySmallestWidth(context, target) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Aplicado ${target}dp", "Applied ${target}dp")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                        Button(
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            onClick = {
+                                val target = widthInput.toIntOrNull()
+                                    ?.coerceIn(SystemSettingsManager.MIN_SMALLEST_WIDTH, SystemSettingsManager.MAX_SMALLEST_WIDTH)
+                                    ?: widthDp
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { SystemSettingsManager.applySmallestWidth(context, target) }
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Aplicado ${target}dp", "Applied ${target}dp")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
-                        }) {
-                            Text(tr("Aplicar", "Apply"))
+                        ) {
+                            Text(tr("Aplicar", "Apply"), maxLines = 1, softWrap = false)
                         }
                     }
 

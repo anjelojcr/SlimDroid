@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.isSpanishUi
@@ -104,28 +105,36 @@ fun BatteryTweaksScreen() {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.forceIdle(true) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Doze profundo forzado", "Forced Deep Doze")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }, modifier = Modifier.weight(1f)) { Text(tr("Forzar Doze", "Force Doze Now")) }
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.forceIdle(false) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Doze restaurado", "Unforced Doze")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }, modifier = Modifier.weight(1f)) { Text(tr("Liberar Doze", "Unforce Doze")) }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.forceIdle(true) }
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Doze profundo forzado", "Forced Deep Doze")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(tr("Forzar Doze", "Force Doze"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.forceIdle(false) }
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Doze restaurado", "Unforced Doze")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(tr("Liberar Doze", "Unforce Doze"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
@@ -156,28 +165,36 @@ fun BatteryTweaksScreen() {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.setFixedPerformanceMode(true) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Rendimiento fijo ACTIVO", "Fixed Performance ON")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }, modifier = Modifier.weight(1f)) { Text(tr("Rend. Fijo ON", "Fixed Perf ON")) }
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.setFixedPerformanceMode(false) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Rendimiento fijo APAGADO", "Fixed Performance OFF")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }, modifier = Modifier.weight(1f)) { Text(tr("Rend. Fijo OFF", "Fixed Perf OFF")) }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.setFixedPerformanceMode(true) }
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Rendimiento fijo ACTIVO", "Fixed Performance ON")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(tr("Rend. Fijo ON", "Fixed Perf ON"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { BatteryTweaksManager.setFixedPerformanceMode(false) }
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Rendimiento fijo APAGADO", "Fixed Performance OFF")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(tr("Rend. Fijo OFF", "Fixed Perf OFF"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
@@ -227,10 +244,20 @@ fun BatteryHealthScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(tr("Diagnóstico de batería", "Battery Diagnostics"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        OutlinedButton(onClick = {
-                            scope.launch { snap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) } }
-                        }) { Text(tr("Actualizar", "Refresh")) }
+                        Text(
+                            tr("Diagnóstico de batería", "Battery Diagnostics"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            onClick = {
+                                scope.launch { snap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) } }
+                            }
+                        ) { Text(tr("Actualizar", "Refresh"), maxLines = 1, softWrap = false) }
                     }
                     MetricLine(tr("Nivel de carga", "Charge Level"), "${snap.levelPct}% (${snap.statusText})")
                     MetricLine(tr("Salud de batería", "Battery Health"), snap.healthText)
@@ -253,7 +280,7 @@ fun BatteryHealthScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(tr("Alertas de carga baja y máxima", "Charge Limit & Low Battery Alerts"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(
                                 tr("Notifica cuando la batería alcanza el límite bajo o alto configurado.", "Notifies when battery hits low or high charge threshold."),
@@ -302,9 +329,27 @@ fun BatteryHealthScreen() {
 
 @Composable
 private fun MetricLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -363,8 +408,8 @@ fun DozeWhitelistScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(item.packageName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(item.packageName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         StatusPill(item.source, if (item.isUserAdded) StatusTone.INFO else StatusTone.WARNING)
                     }
                     if (item.isUserAdded) {
@@ -398,10 +443,20 @@ fun AlarmRevealerScreen() {
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Alarmas y despertares programados", "Scheduled Alarms & Wakeups"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = {
-                    scope.launch { alarms = withContext(Dispatchers.IO) { AlarmRevealer.getScheduledAlarms(context) } }
-                }) { Text(tr("Escanear", "Scan")) }
+                Text(
+                    tr("Alarmas y despertares", "Scheduled Alarms"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                OutlinedButton(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    onClick = {
+                        scope.launch { alarms = withContext(Dispatchers.IO) { AlarmRevealer.getScheduledAlarms(context) } }
+                    }
+                ) { Text(tr("Escanear", "Scan"), maxLines = 1, softWrap = false) }
             }
         }
         if (alarms.isEmpty()) {

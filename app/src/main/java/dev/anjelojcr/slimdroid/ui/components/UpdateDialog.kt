@@ -4,6 +4,8 @@ import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.BuildConfig
 import dev.anjelojcr.slimdroid.R
@@ -54,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateDialog(
     isChecking: Boolean,
@@ -167,9 +171,9 @@ fun UpdateDialog(
 
                     result is UpdateCheckResult.UpdateAvailable -> {
                         val release = result.release
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             StatusPill(
                                 label = stringResource(R.string.updater_new_version_available, release.tagName),
@@ -271,7 +275,10 @@ fun UpdateDialog(
                                         stringResource(R.string.updater_btn_install_ready)
                                     } else {
                                         stringResource(R.string.updater_btn_download_install)
-                                    }
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
@@ -281,7 +288,12 @@ fun UpdateDialog(
                                     enabled = !isBusy,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(stringResource(R.string.updater_btn_silent_install))
+                                    Text(
+                                        stringResource(R.string.updater_btn_silent_install),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }

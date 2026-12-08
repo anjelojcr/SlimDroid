@@ -12,13 +12,16 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.view.Choreographer
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
@@ -34,6 +37,9 @@ import dev.anjelojcr.slimdroid.tools.LiveActivityManager
 import dev.anjelojcr.slimdroid.tools.PerAppWidthManager
 import dev.anjelojcr.slimdroid.tools.PermissionsManager
 import dev.anjelojcr.slimdroid.tools.RefreshRateManager
+import dev.anjelojcr.slimdroid.tools.SystemMeterMetric
+import dev.anjelojcr.slimdroid.tools.SystemMeterPrefs
+import dev.anjelojcr.slimdroid.tools.SystemMeterReader
 import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
 import kotlin.concurrent.thread
 
@@ -149,33 +155,79 @@ class FpsOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlayView: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var frameCount = 0
+    private var windowStartNs = 0L
+    @Volatile
+    private var measuredFps = 60
+    @Volatile
+    private var measuringFrames = false
+
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!measuringFrames) return
+            if (windowStartNs == 0L) {
+                windowStartNs = frameTimeNanos
+                frameCount = 0
+            } else {
+                frameCount++
+                val elapsed = frameTimeNanos - windowStartNs
+                if (elapsed >= 1_000_000_000L) {
+                    measuredFps = ((frameCount * 1_000_000_000.0) / elapsed).toInt().coerceIn(1, 240)
+                    windowStartNs = frameTimeNanos
+                    frameCount = 0
+                }
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
 
     private val updater = object : Runnable {
         override fun run() {
-            val snap = SystemMetricsReader.read(this@FpsOverlayService)
-            val maxMhz = snap.cpuFreqsMhz.maxOrNull() ?: 0
-            val hz = RefreshRateManager.getActiveRate(this@FpsOverlayService).toInt()
-            val temp = snap.maxTempCelsius?.let { String.format("%.1f°C", it) } ?: "--"
-            overlayView?.text = "${hz}Hz · RAM ${snap.usedRamMb}/${snap.totalRamMb}MB · CPU ${maxMhz}MHz · $temp"
-            handler.postDelayed(this, 1500L)
+            if (!isRunning) return
+            val enabled = SystemMeterPrefs.getEnabledMetrics(this@FpsOverlayService)
+            thread(isDaemon = true) {
+                val snap = SystemMeterReader.readAll(this@FpsOverlayService, measuredFps)
+                val lines = if (enabled.isEmpty()) {
+                    listOf("SlimDroid Meter")
+                } else {
+                    enabled.map { SystemMeterReader.formatOverlayTag(it, snap) }
+                }
+                val text = lines.chunked(2).joinToString("\n") { it.joinToString(" · ") }
+                handler.post { overlayView?.text = text }
+            }
+            handler.postDelayed(this, 1000L)
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(202, buildServiceNotification(this, "SlimDroid System Meter", "Live overlay active"))
+        startForeground(
+            202,
+            buildServiceNotification(
+                this,
+                AppLocaleManager.tr(this, "SlimDroid Medidor del sistema", "SlimDroid System Meter"),
+                AppLocaleManager.tr(this, "Superposición en tiempo real activa", "Live overlay active")
+            )
+        )
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
         if (overlayView == null) {
             isRunning = true
+            val bg = GradientDrawable().apply {
+                setColor(Color.argb(210, 12, 18, 28))
+                cornerRadius = 24f
+                setStroke(2, Color.argb(90, 56, 189, 248))
+            }
             val tv = TextView(this).apply {
                 setTextColor(Color.WHITE)
-                setBackgroundColor(Color.argb(180, 15, 23, 42))
-                setPadding(18, 8, 18, 8)
+                background = bg
+                setPadding(22, 12, 22, 12)
                 textSize = 11f
+                typeface = android.graphics.Typeface.MONOSPACE
                 text = "SlimDroid Meter"
             }
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -188,22 +240,50 @@ class FpsOverlayService : Service() {
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 type,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
                 x = 24
                 y = 96
             }
+            var initialX = 0
+            var initialY = 0
+            var touchX = 0f
+            var touchY = 0f
+            tv.setOnTouchListener { _, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initialX = params.x
+                        initialY = params.y
+                        touchX = event.rawX
+                        touchY = event.rawY
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        params.x = initialX + (event.rawX - touchX).toInt()
+                        params.y = initialY + (event.rawY - touchY).toInt()
+                        runCatching { windowManager?.updateViewLayout(tv, params) }
+                        true
+                    }
+                    else -> false
+                }
+            }
             windowManager = getSystemService(WindowManager::class.java)
             runCatching { windowManager?.addView(tv, params) }
             overlayView = tv
+
+            measuringFrames = true
+            windowStartNs = 0L
+            Choreographer.getInstance().postFrameCallback(frameCallback)
             handler.post(updater)
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        measuringFrames = false
+        runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
         handler.removeCallbacks(updater)
         overlayView?.let { runCatching { windowManager?.removeView(it) } }
         overlayView = null

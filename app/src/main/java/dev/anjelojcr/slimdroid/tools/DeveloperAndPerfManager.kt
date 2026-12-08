@@ -171,10 +171,22 @@ object DeveloperOptionsManager {
         return ok
     }
 
+    fun isSensorsOff(context: Context): Boolean =
+        context.getSharedPreferences("dev_opts_state", Context.MODE_PRIVATE).getBoolean("sensors_off", false)
+
     fun setSensorsOff(enabled: Boolean): Boolean {
         return CommandExecutor.execute(
             arrayOf("service", "call", "sensor_privacy", "9", "i32", if (enabled) "1" else "0")
         ).isSuccess
+    }
+
+    fun setSensorsOff(context: Context, enabled: Boolean): Boolean {
+        val ok = setSensorsOff(enabled)
+        if (ok) {
+            context.getSharedPreferences("dev_opts_state", Context.MODE_PRIVATE)
+                .edit().putBoolean("sensors_off", enabled).apply()
+        }
+        return ok
     }
 
     fun restartSystemUi(): Boolean {

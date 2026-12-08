@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.AppShortcut
@@ -59,7 +60,6 @@ import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiFind
 import androidx.compose.material.icons.filled.WifiTethering
@@ -489,7 +489,7 @@ fun ToolsHubScreen(
                         QuickToggleToolRow(
                             title = tr("Quitar advertencia de volumen alto", "Remove High Volume Warning"),
                             subtitle = "audio_safe_volume_state=1",
-                            icon = Icons.Filled.VolumeUp,
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
                             accent = CategoryAccents.QuickTweaks,
                             checked = disableHighVol,
                             onCheckedChange = { v ->
@@ -674,9 +674,9 @@ private fun QuickToggleToolRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ToolIconBadge(icon = icon, accent = accent)
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }

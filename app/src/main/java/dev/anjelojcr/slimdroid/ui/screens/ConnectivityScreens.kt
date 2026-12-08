@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.tr
@@ -142,13 +143,21 @@ fun WifiAnalyzerScreen() {
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !scanning, onClick = { scope.launch { scan() } }, modifier = Modifier.weight(1f)) {
+                Button(
+                    enabled = !scanning,
+                    onClick = { scope.launch { scan() } },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(Icons.Filled.Refresh, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(tr("Escanear redes", "Scan Networks"))
+                    Text(tr("Escanear", "Scan"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
-                OutlinedButton(onClick = { locPermLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) }) {
-                    Text(tr("Permiso GPS", "Location Perm"))
+                OutlinedButton(
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    onClick = { locPermLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+                ) {
+                    Text(tr("Permiso GPS", "Location"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -292,7 +301,7 @@ fun NfcToolsScreen() {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
                                 if (!supported) tr("Hardware NFC no disponible", "NFC Hardware Not Present")
                                 else if (nfcEnabled) tr("NFC activado y escuchando", "NFC Enabled & Listening")
@@ -374,7 +383,15 @@ fun NfcToolsScreen() {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("UID: ${snap.uidHex}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                Text(
+                                    "UID: ${snap.uidHex}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
                                 IconButton(onClick = {
                                     val cm = context.getSystemService(ClipboardManager::class.java)
                                     cm?.setPrimaryClip(ClipData.newPlainText("NFC UID", snap.uidHex))

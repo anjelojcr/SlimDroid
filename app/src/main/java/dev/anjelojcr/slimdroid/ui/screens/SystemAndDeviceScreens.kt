@@ -147,19 +147,26 @@ fun SettingsDatabaseScreen() {
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                ) {
                     SettingsTable.entries.forEach { t ->
                         FilterChip(
                             selected = table == t,
                             onClick = { table = t },
-                            label = { Text(t.displayLabel(es)) }
+                            label = { Text(t.displayLabel(es), maxLines = 1) }
                         )
                     }
                 }
-                Button(onClick = { showAddDialog = true }) {
+                Button(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    onClick = { showAddDialog = true }
+                ) {
                     Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(tr("Nueva", "Add"))
+                    Text(tr("Nueva", "Add"), maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -224,17 +231,21 @@ fun SettingsDatabaseScreen() {
                         label = { Text(tr("Valor", "Value")) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            val cm = context.getSystemService(ClipboardManager::class.java)
-                            cm?.setPrimaryClip(ClipData.newPlainText(row.key, "${row.key}=${row.value}"))
-                            Toast.makeText(context, AppLocaleManager.tr(context, "Copiado", "Copied"), Toast.LENGTH_SHORT).show()
-                        }) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = {
+                                val cm = context.getSystemService(ClipboardManager::class.java)
+                                cm?.setPrimaryClip(ClipData.newPlainText(row.key, "${row.key}=${row.value}"))
+                                Toast.makeText(context, AppLocaleManager.tr(context, "Copiado", "Copied"), Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
                             Icon(Icons.Filled.ContentCopy, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("Copiar", "Copy"))
+                            Text(tr("Copiar", "Copy"), maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             onClick = {
                                 scope.launch {
@@ -252,7 +263,7 @@ fun SettingsDatabaseScreen() {
                         ) {
                             Icon(Icons.Filled.Delete, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("Eliminar", "Delete"))
+                            Text(tr("Eliminar", "Delete"), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -338,7 +349,7 @@ fun LiveActivityScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(tr("Overlay flotante en vivo", "Live Floating Overlay"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(tr("Toca el recuadro flotante en cualquier momento para copiar la actividad.", "Tap the floating pill anytime to copy the component name."), style = MaterialTheme.typography.bodySmall)
                     }
@@ -396,8 +407,8 @@ fun LiveActivityScreen() {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         AppIconView(packageName = snap.packageName, size = 36.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(snap.className.substringAfterLast('.'), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(snap.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(snap.className.substringAfterLast('.'), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(snap.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text(DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(snap.timestampMs)), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
                     }
@@ -445,16 +456,23 @@ fun SaveToDeviceScreen() {
                         color = MaterialTheme.colorScheme.primary
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { treePicker.launch(folderUri) }, modifier = Modifier.weight(1f)) {
+                        Button(
+                            onClick = { treePicker.launch(folderUri) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(Icons.Filled.FolderOpen, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(tr("Elegir carpeta", "Choose Folder"))
+                            Text(tr("Elegir carpeta", "Choose Folder"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                         if (folderUri != null) {
-                            OutlinedButton(onClick = {
-                                SaveToDeviceManager.setDefaultFolderUri(context, null)
-                                folderUri = null
-                            }) { Text(tr("Por defecto", "Default")) }
+                            OutlinedButton(
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                onClick = {
+                                    SaveToDeviceManager.setDefaultFolderUri(context, null)
+                                    folderUri = null
+                                }
+                            ) { Text(tr("Defecto", "Default"), maxLines = 1, softWrap = false) }
                         }
                     }
                 }
@@ -518,13 +536,23 @@ fun GraphicsApiOverrideScreen() {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("${angleMap.size} app(s) con driver personalizado", "${angleMap.size} custom driver override(s)"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.clearAngleDriverSelections(context) }
-                                if (ok) angleMap = emptyMap()
+                        Text(
+                            tr("${angleMap.size} app(s) con driver", "${angleMap.size} custom override(s)"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        TextButton(
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.clearAngleDriverSelections(context) }
+                                    if (ok) angleMap = emptyMap()
+                                }
                             }
-                        }) { Text(tr("Restablecer todo", "Clear All")) }
+                        ) { Text(tr("Restablecer", "Clear All"), maxLines = 1, softWrap = false) }
                     }
                 }
             }

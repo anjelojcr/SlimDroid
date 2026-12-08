@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.isSpanishUi
@@ -181,8 +182,8 @@ fun RefreshRateScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(pkg, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(pkg, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${hz.toInt()} Hz", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = {
@@ -252,8 +253,8 @@ fun PerAppWidthScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(p, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${dpVal} dp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = {
@@ -298,31 +299,39 @@ fun StatusBarIconsScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { StatusBarIconsManager.showAll(context) }
-                            if (ok) hidden = emptySet()
-                            Toast.makeText(
-                                context,
-                                if (ok) AppLocaleManager.tr(context, "Todos los iconos visibles", "All icons shown")
-                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { StatusBarIconsManager.showAll(context) }
+                                if (ok) hidden = emptySet()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Todos los iconos visibles", "All icons shown")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
-                    }) { Text(tr("Mostrar todos", "Show All")) }
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { StatusBarIconsManager.hideAll(context) }
-                            if (ok) hidden = StatusBarIconsManager.allSlots.map { it.key }.toSet()
-                            Toast.makeText(
-                                context,
-                                if (ok) AppLocaleManager.tr(context, "Todos los iconos ocultos", "All icons hidden")
-                                else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                    ) { Text(tr("Mostrar todos", "Show All"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                    OutlinedButton(
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { StatusBarIconsManager.hideAll(context) }
+                                if (ok) hidden = StatusBarIconsManager.allSlots.map { it.key }.toSet()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) AppLocaleManager.tr(context, "Todos los iconos ocultos", "All icons hidden")
+                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
-                    }) { Text(tr("Ocultar todos", "Hide All")) }
+                    ) { Text(tr("Ocultar todos", "Hide All"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 }
                 OutlinedTextField(
                     value = query,
@@ -343,9 +352,9 @@ fun StatusBarIconsScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(slot.displayName(es), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Text(slot.key, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(slot.displayName(es), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(slot.key, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(
                         if (isHidden) tr("Oculto", "Hidden") else tr("Visible", "Visible"),
@@ -444,19 +453,23 @@ fun SystemColorsScreen() {
                                     ).show()
                                 }
                             },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f)
-                        ) { Text(tr("Aplicar paleta", "Apply Palette")) }
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { SystemColorsManager.restoreBaseline(context) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Paleta original restaurada", "Restored original palette")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                        ) { Text(tr("Aplicar paleta", "Apply Palette"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { SystemColorsManager.restoreBaseline(context) }
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Paleta original restaurada", "Restored original palette")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
-                        }) { Text(tr("Restaurar", "Restore")) }
+                        ) { Text(tr("Restaurar", "Restore"), maxLines = 1, softWrap = false) }
                     }
                 }
             }

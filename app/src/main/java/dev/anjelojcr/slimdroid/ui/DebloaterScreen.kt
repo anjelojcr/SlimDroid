@@ -722,15 +722,21 @@ private fun DebloatSummaryCard(
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 enabled = enabled,
-                onClick = onRestoreAll
+                onClick = onRestoreAll,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Restore,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.action_restore_all))
+                Text(
+                    text = stringResource(R.string.action_restore_all),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -998,7 +1004,8 @@ private fun DebloatSelectionBar(
             ) {
                 OutlinedButton(
                     enabled = enabled,
-                    onClick = onAdb
+                    onClick = onAdb,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Terminal,
@@ -1006,18 +1013,25 @@ private fun DebloatSelectionBar(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("ADB")
+                    Text("ADB", maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     enabled = enabled && canDisable,
                     onClick = onDisable,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(stringResource(R.string.action_disable))
+                    Text(
+                        text = stringResource(R.string.action_disable),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Button(
                     enabled = enabled,
                     onClick = onRemove,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
@@ -1030,7 +1044,12 @@ private fun DebloatSelectionBar(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_remove))
+                    Text(
+                        text = stringResource(R.string.action_remove),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -1367,51 +1386,61 @@ private fun DebloatDetailDialog(
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 if (app.state == DebloatState.DISABLED) {
-                    OutlinedButton(onClick = onRestore) {
-                        Text(stringResource(R.string.action_restore))
+                    OutlinedButton(
+                        onClick = onRestore,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(stringResource(R.string.action_restore), maxLines = 1, softWrap = false)
                     }
                     if (!app.isProtected) {
                         Button(
                             onClick = onRemove,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError
                             )
                         ) {
-                            Text(stringResource(R.string.action_remove))
+                            Text(stringResource(R.string.action_remove), maxLines = 1, softWrap = false)
                         }
                     }
                 } else if (app.state == DebloatState.ACTIVE) {
                     if (!app.isProtected) {
+                        OutlinedButton(
+                            onClick = onDisable,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(stringResource(R.string.action_disable), maxLines = 1, softWrap = false)
+                        }
                         Button(
                             onClick = onRemove,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError
                             )
                         ) {
-                            Text(stringResource(R.string.action_remove))
+                            Text(stringResource(R.string.action_remove), maxLines = 1, softWrap = false)
                         }
                     }
                 } else {
-                    Button(onClick = onRestore) {
-                        Text(stringResource(R.string.action_restore))
+                    Button(
+                        onClick = onRestore,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(stringResource(R.string.action_restore), maxLines = 1, softWrap = false)
                     }
                 }
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_close))
-                }
-                if (app.state == DebloatState.ACTIVE && !app.isProtected) {
-                    TextButton(onClick = onDisable) {
-                        Text(stringResource(R.string.action_disable))
-                    }
-                }
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close), maxLines = 1, softWrap = false)
             }
         }
     )

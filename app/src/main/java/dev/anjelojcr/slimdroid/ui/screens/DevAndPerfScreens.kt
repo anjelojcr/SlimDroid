@@ -11,13 +11,33 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,6 +47,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,9 +60,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.isSpanishUi
@@ -49,16 +74,25 @@ import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.service.FpsOverlayService
 import dev.anjelojcr.slimdroid.tools.ApkExtractorManager
 import dev.anjelojcr.slimdroid.tools.AppThreadingManager
+import dev.anjelojcr.slimdroid.tools.AutoForceStopManager
 import dev.anjelojcr.slimdroid.tools.CompileFilter
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
 import dev.anjelojcr.slimdroid.tools.GameModeController
 import dev.anjelojcr.slimdroid.tools.HwuiTweaksManager
 import dev.anjelojcr.slimdroid.tools.InstalledAppSummary
-import dev.anjelojcr.slimdroid.tools.MemoryBooster
-import dev.anjelojcr.slimdroid.tools.RefreshRateManager
+import dev.anjelojcr.slimdroid.tools.MaintenanceManager
+import dev.anjelojcr.slimdroid.tools.QuickCleanResult
 import dev.anjelojcr.slimdroid.tools.RunningProc
+import dev.anjelojcr.slimdroid.tools.SystemMeterMetric
+import dev.anjelojcr.slimdroid.tools.SystemMeterPrefs
+import dev.anjelojcr.slimdroid.tools.SystemMeterReader
 import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
 import dev.anjelojcr.slimdroid.ui.components.AppIconView
+import dev.anjelojcr.slimdroid.ui.components.SectionHeader
+import dev.anjelojcr.slimdroid.ui.components.StatusPill
+import dev.anjelojcr.slimdroid.ui.components.StatusTone
+import dev.anjelojcr.slimdroid.ui.components.ToolIconBadge
+import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,19 +105,19 @@ fun DeveloperScreen() {
 
     var adb by remember { mutableStateOf(DeveloperOptionsManager.isAdbEnabled(context)) }
     var adbWifi by remember { mutableStateOf(DeveloperOptionsManager.isAdbWifiEnabled(context)) }
+    var sensorsOff by remember { mutableStateOf(DeveloperOptionsManager.isSensorsOff(context)) }
+
     var alwaysFinish by remember { mutableStateOf(DeveloperOptionsManager.isAlwaysFinishActivities(context)) }
     var bgLimit by remember { mutableStateOf(DeveloperOptionsManager.isBackgroundProcessLimited(context)) }
+
     var showTouches by remember { mutableStateOf(DeveloperOptionsManager.isShowTouches(context)) }
     var pointerLoc by remember { mutableStateOf(DeveloperOptionsManager.isPointerLocation(context)) }
-    var clockSeconds by remember { mutableStateOf(DeveloperOptionsManager.isClockSeconds(context)) }
-    var disableFancyIme by remember { mutableStateOf(DeveloperOptionsManager.isFancyImeDisabled(context)) }
-    var disableRotSuggest by remember { mutableStateOf(DeveloperOptionsManager.isRotationSuggestionsDisabled(context)) }
-    var autoRotate by remember { mutableStateOf(DeveloperOptionsManager.isAutoRotation(context)) }
-    var disableSafeVol by remember { mutableStateOf(DeveloperOptionsManager.isHighVolumeWarningDisabled(context)) }
-    var forceRtl by remember { mutableStateOf(false) }
     var layoutBounds by remember { mutableStateOf(false) }
     var gpuBars by remember { mutableStateOf(false) }
-    var sensorsOff by remember { mutableStateOf(false) }
+    var forceRtl by remember { mutableStateOf(false) }
+
+    var clockSeconds by remember { mutableStateOf(DeveloperOptionsManager.isClockSeconds(context)) }
+    var autoRotate by remember { mutableStateOf(DeveloperOptionsManager.isAutoRotation(context)) }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -111,38 +145,77 @@ fun DeveloperScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Sección 1: Opciones para desarrolladores
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        toggle("SystemUI", { DeveloperOptionsManager.restartSystemUi() }) {}
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text(tr("Reiniciar SystemUI", "Restart SystemUI")) }
-                OutlinedButton(
-                    onClick = {
-                        toggle(AppLocaleManager.tr(context, "Caché", "Caches"), { DeveloperOptionsManager.clearAllAppCaches() }) {}
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text(tr("Limpiar cachés", "Clear App Caches")) }
-            }
+            SectionHeader(
+                title = tr("Opciones para desarrolladores", "Developer Options"),
+                subtitle = tr("Depuración ADB y privacidad de sensores", "ADB debugging & hardware sensor privacy"),
+                icon = Icons.Filled.Code,
+                accent = CategoryAccents.Apps
+            )
+        }
+        item { ToggleRow(tr("Depuración USB", "USB Debugging"), "adb_enabled", adb) { v -> toggle("ADB USB", { DeveloperOptionsManager.setAdbEnabled(context, v) }) { adb = v } } }
+        item { ToggleRow(tr("Depuración inalámbrica", "Wireless Debugging"), "adb_wifi_enabled", adbWifi) { v -> toggle("ADB Wi-Fi", { DeveloperOptionsManager.setAdbWifiEnabled(context, v) }) { adbWifi = v } } }
+        item {
+            ToggleRow(
+                tr("Sensores desactivados", "Sensors Off"),
+                tr("Desactiva cámara, micrófono y sensores (sensor_privacy)", "Disables camera, mic & hardware sensors"),
+                sensorsOff
+            ) { v -> toggle(AppLocaleManager.tr(context, "Sensores", "Sensors"), { DeveloperOptionsManager.setSensorsOff(context, v) }) { sensorsOff = v } }
         }
 
-        item { ToggleRow(tr("Depuración USB (ADB)", "USB Debugging (ADB)"), "adb_enabled", adb) { v -> toggle("ADB", { DeveloperOptionsManager.setAdbEnabled(context, v) }) { adb = v } } }
-        item { ToggleRow(tr("Depuración inalámbrica", "Wireless Debugging"), "adb_wifi_enabled", adbWifi) { v -> toggle("ADB Wi-Fi", { DeveloperOptionsManager.setAdbWifiEnabled(context, v) }) { adbWifi = v } } }
-        item { ToggleRow(tr("No conservar actividades", "Don't Keep Activities"), "always_finish_activities", alwaysFinish) { v -> toggle("Activities", { DeveloperOptionsManager.setAlwaysFinishActivities(context, v) }) { alwaysFinish = v } } }
-        item { ToggleRow(tr("Limitar procesos en segundo plano", "Limit Background Processes"), "max_cached_processes=1", bgLimit) { v -> toggle("BG Limit", { DeveloperOptionsManager.setBackgroundProcessLimited(context, v) }) { bgLimit = v } } }
-        item { ToggleRow(tr("Mostrar toques", "Show Touches"), "show_touches", showTouches) { v -> toggle("Touches", { DeveloperOptionsManager.setShowTouches(context, v) }) { showTouches = v } } }
-        item { ToggleRow(tr("Ubicación del puntero", "Pointer Location"), "pointer_location", pointerLoc) { v -> toggle("Pointer", { DeveloperOptionsManager.setPointerLocation(context, v) }) { pointerLoc = v } } }
+        // Sección 2: Apps
+        item {
+            SectionHeader(
+                title = tr("Apps", "Apps"),
+                subtitle = tr("Gestión agresiva de actividades y procesos", "Aggressive activity & background process limits"),
+                icon = Icons.Filled.Apps,
+                accent = CategoryAccents.Apk,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        item {
+            ToggleRow(
+                tr("No mantener actividades", "Don't Keep Activities"),
+                tr("Destruye cada actividad al salir (always_finish_activities)", "Destroys every activity on exit"),
+                alwaysFinish
+            ) { v -> toggle("Activities", { DeveloperOptionsManager.setAlwaysFinishActivities(context, v) }) { alwaysFinish = v } }
+        }
+        item {
+            ToggleRow(
+                tr("Limitar procesos en segundo plano", "Limit Background Processes"),
+                "max_cached_processes=1",
+                bgLimit
+            ) { v -> toggle("BG Limit", { DeveloperOptionsManager.setBackgroundProcessLimited(context, v) }) { bgLimit = v } }
+        }
+
+        // Sección 3: Entrada y dibujo
+        item {
+            SectionHeader(
+                title = tr("Entrada y dibujo", "Input & Drawing"),
+                subtitle = tr("Depuración táctil, diseño visual y rendimiento GPU", "Touch overlays, layout bounds, GPU bars & RTL"),
+                icon = Icons.Filled.TouchApp,
+                accent = CategoryAccents.SystemUi,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        item { ToggleRow(tr("Mostrar toques", "Show Touches"), "show_touches", showTouches) { v -> toggle(AppLocaleManager.tr(context, "Toques", "Touches"), { DeveloperOptionsManager.setShowTouches(context, v) }) { showTouches = v } } }
+        item { ToggleRow(tr("Ubicación del puntero", "Pointer Location"), "pointer_location", pointerLoc) { v -> toggle(AppLocaleManager.tr(context, "Puntero", "Pointer"), { DeveloperOptionsManager.setPointerLocation(context, v) }) { pointerLoc = v } } }
         item { ToggleRow(tr("Mostrar límites de diseño", "Show Layout Bounds"), "debug.layout", layoutBounds) { v -> toggle("Layout Bounds", { DeveloperOptionsManager.setLayoutBounds(v) }) { layoutBounds = v } } }
-        item { ToggleRow(tr("Barras de perfil GPU", "GPU Rendering Profile Bars"), "debug.hwui.profile=visual_bars", gpuBars) { v -> toggle("GPU Profile", { DeveloperOptionsManager.setGpuProfiling(v) }) { gpuBars = v } } }
+        item { ToggleRow(tr("Perfil de renderización de GPU", "GPU Rendering Profile"), "debug.hwui.profile=visual_bars", gpuBars) { v -> toggle("GPU Profile", { DeveloperOptionsManager.setGpuProfiling(v) }) { gpuBars = v } } }
         item { ToggleRow(tr("Forzar diseño RTL", "Force RTL Layout"), "debug.force_rtl", forceRtl) { v -> toggle("RTL", { DeveloperOptionsManager.setForceRtl(v) }) { forceRtl = v } } }
-        item { ToggleRow(tr("Segundos en el reloj de la barra", "Status Bar Clock Seconds"), "clock_seconds", clockSeconds) { v -> toggle("Clock", { DeveloperOptionsManager.setClockSeconds(context, v) }) { clockSeconds = v } } }
-        item { ToggleRow(tr("Desactivar animaciones del teclado", "Disable Fancy Keyboard Animations"), "fancy_ime_animations=0", disableFancyIme) { v -> toggle("IME", { DeveloperOptionsManager.setFancyImeDisabled(context, v) }) { disableFancyIme = v } } }
-        item { ToggleRow(tr("Desactivar sugerencias de rotación", "Disable Rotation Suggestions"), "show_rotation_suggestions=0", disableRotSuggest) { v -> toggle("Rotation", { DeveloperOptionsManager.setRotationSuggestionsDisabled(context, v) }) { disableRotSuggest = v } } }
-        item { ToggleRow(tr("Rotación automática de pantalla", "Auto-Rotate Screen"), "accelerometer_rotation", autoRotate) { v -> toggle("Auto-Rotate", { DeveloperOptionsManager.setAutoRotation(context, v) }) { autoRotate = v } } }
-        item { ToggleRow(tr("Quitar aviso de volumen alto", "Disable High Volume Warning"), "audio_safe_volume_state=1", disableSafeVol) { v -> toggle("Volume", { DeveloperOptionsManager.setHighVolumeWarningDisabled(context, v) }) { disableSafeVol = v } } }
-        item { ToggleRow(tr("Desactivar sensores (Cámara/Mic)", "Sensors Off (Camera/Mic Privacy)"), "sensor_privacy txn 9", sensorsOff) { v -> toggle("Sensors", { DeveloperOptionsManager.setSensorsOff(v) }) { sensorsOff = v } } }
+
+        // Extras de interfaz rápida
+        item {
+            SectionHeader(
+                title = tr("Sistema y barra de estado", "System & Status Bar"),
+                icon = Icons.Filled.Bolt,
+                accent = CategoryAccents.QuickTweaks,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        item { ToggleRow(tr("Segundos en el reloj", "Clock Seconds"), "clock_seconds", clockSeconds) { v -> toggle(AppLocaleManager.tr(context, "Reloj", "Clock"), { DeveloperOptionsManager.setClockSeconds(context, v) }) { clockSeconds = v } } }
+        item { ToggleRow(tr("Rotación automática", "Auto-Rotate"), "accelerometer_rotation", autoRotate) { v -> toggle(AppLocaleManager.tr(context, "Rotación", "Auto-Rotate"), { DeveloperOptionsManager.setAutoRotation(context, v) }) { autoRotate = v } } }
     }
 }
 
@@ -153,17 +226,470 @@ internal fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+@Composable
+fun OptimizerScreen() {
+    val context = LocalContext.current
+    val es = isSpanishUi()
+
+    var overlayActive by remember { mutableStateOf(FpsOverlayService.isRunning) }
+    var snap by remember { mutableStateOf(SystemMeterReader.readAll(context)) }
+    var metricStates by remember {
+        mutableStateOf(SystemMeterMetric.entries.associateWith { SystemMeterPrefs.isEnabled(context, it) })
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            snap = withContext(Dispatchers.IO) { SystemMeterReader.readAll(context) }
+            overlayActive = FpsOverlayService.isRunning
+            delay(1500L)
+        }
+    }
+
+    val enabledList = SystemMeterMetric.entries.filter { metricStates[it] == true }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            SectionHeader(
+                title = tr("Medidor del sistema", "System Meter"),
+                subtitle = tr("Elige qué métricas mostrar en la superposición flotante arrastrable.", "Choose which live metrics appear on the draggable floating overlay."),
+                icon = Icons.Filled.Speed,
+                accent = CategoryAccents.Performance
+            )
+        }
+
+        // Master Overlay Switch + Live Preview Pill
+        item {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = if (overlayActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = tr("Mostrar superposición", "Show Overlay"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = tr(
+                                    "Ventana flotante en vivo sobre apps y juegos (puedes arrastrarla).",
+                                    "Live floating HUD over apps & games (drag to reposition)."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = overlayActive,
+                            onCheckedChange = { wantOn ->
+                                if (wantOn && !Settings.canDrawOverlays(context)) {
+                                    val intent = Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}")
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                    Toast.makeText(
+                                        context,
+                                        AppLocaleManager.tr(context, "Concede primero el permiso de superposición", "Grant Display Over Other Apps permission first"),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else {
+                                    val svc = Intent(context, FpsOverlayService::class.java)
+                                    if (wantOn) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(svc)
+                                        else context.startService(svc)
+                                    } else {
+                                        context.stopService(svc)
+                                    }
+                                    overlayActive = wantOn
+                                }
+                            }
+                        )
+                    }
+
+                    // Live overlay preview box
+                    Surface(
+                        color = Color(0xFF0C121C),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val previewLines = if (enabledList.isEmpty()) {
+                            tr("Activa al menos una métrica abajo", "Enable at least one metric below")
+                        } else {
+                            enabledList.map { SystemMeterReader.formatOverlayTag(it, snap) }
+                                .chunked(2)
+                                .joinToString("\n") { it.joinToString("  ·  ") }
+                        }
+                        Text(
+                            text = previewLines,
+                            color = Color.White,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // All 8 exact metric toggles with live values
+        item {
+            Text(
+                text = tr("Métricas en pantalla (${enabledList.size}/8)", "Overlay Metrics (${enabledList.size}/8)"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        items(SystemMeterMetric.entries, key = { it.key }) { metric ->
+            val enabled = metricStates[metric] == true
+            val liveVal = SystemMeterReader.formatMetricValue(metric, snap)
+            val icon = when (metric) {
+                SystemMeterMetric.FPS -> Icons.Filled.Speed
+                SystemMeterMetric.CPU_FREQ, SystemMeterMetric.GPU_FREQ -> Icons.Filled.Memory
+                SystemMeterMetric.CPU_TEMP, SystemMeterMetric.BATTERY_TEMP -> Icons.Filled.Thermostat
+                SystemMeterMetric.RAM -> Icons.Filled.Memory
+                SystemMeterMetric.BATTERY_LEVEL, SystemMeterMetric.BATTERY_CURRENT -> Icons.Filled.BatteryChargingFull
+            }
+            val accent = when (metric) {
+                SystemMeterMetric.FPS -> CategoryAccents.Connectivity
+                SystemMeterMetric.CPU_FREQ, SystemMeterMetric.CPU_TEMP -> CategoryAccents.Performance
+                SystemMeterMetric.GPU_FREQ -> CategoryAccents.SystemUi
+                SystemMeterMetric.RAM -> CategoryAccents.Apps
+                SystemMeterMetric.BATTERY_LEVEL, SystemMeterMetric.BATTERY_TEMP, SystemMeterMetric.BATTERY_CURRENT -> CategoryAccents.Battery
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ToolIconBadge(icon = icon, accent = accent, size = 36.dp, iconSize = 18.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = metric.displayLabel(es),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = liveVal,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = FontFamily.Monospace,
+                            color = accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { v ->
+                            SystemMeterPrefs.setEnabled(context, metric, v)
+                            metricStates = metricStates + (metric to v)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MaintenanceScreen(
+    onOpenExclusions: () -> Unit,
+    onOpenWhatsAppCleaner: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var metrics by remember { mutableStateOf(SystemMetricsReader.read(context)) }
+    var refreshMedia by remember { mutableStateOf(MaintenanceManager.isRefreshMediaEnabled(context)) }
+    var exclusionCount by remember { mutableIntStateOf(AutoForceStopManager.getExclusions(context).size) }
+    var busy by remember { mutableStateOf(false) }
+    var lastResult by remember { mutableStateOf<QuickCleanResult?>(null) }
+
+    LaunchedEffect(Unit) {
+        metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
+        exclusionCount = AutoForceStopManager.getExclusions(context).size
+    }
+
+    val ramPct = if (metrics.totalRamMb > 0) metrics.usedRamMb.toFloat() / metrics.totalRamMb else 0f
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            SectionHeader(
+                title = tr("Mantenimiento del sistema", "System Maintenance"),
+                subtitle = tr("Limpieza rápida de memoria, caché, apps en segundo plano y multimedia.", "One-tap RAM cleanup, cache trim, background stop & media cleaner."),
+                icon = Icons.Filled.AutoFixHigh,
+                accent = CategoryAccents.Device
+            )
+        }
+
+        // Quick Clean Hero Card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tr("Limpieza rápida", "Quick Clean"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        StatusPill(
+                            label = "${metrics.availRamMb} MB ${tr("libres", "free")}",
+                            tone = StatusTone.ACTIVE
+                        )
+                    }
+                    Text(
+                        text = "RAM: ${metrics.usedRamMb} MB / ${metrics.totalRamMb} MB",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LinearProgressIndicator(
+                        progress = { ramPct.coerceIn(0f, 1f) },
+                        color = CategoryAccents.Device,
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                    )
+
+                    if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                val res = withContext(Dispatchers.IO) {
+                                    MaintenanceManager.runQuickClean(context, refreshMedia)
+                                }
+                                metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
+                                lastResult = res
+                                busy = false
+                                Toast.makeText(
+                                    context,
+                                    AppLocaleManager.tr(
+                                        context,
+                                        "Limpieza lista: ${res.closedAppsCount} app(s) cerradas · +${res.ramFreedMb} MB RAM",
+                                        "Quick Clean done: ${res.closedAppsCount} app(s) closed · +${res.ramFreedMb} MB RAM"
+                                    ),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.AutoFixHigh, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Ejecutar limpieza rápida", "Run Quick Clean"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+
+                    lastResult?.let { res ->
+                        Text(
+                            text = tr(
+                                "Última limpieza: Caché ${if (res.cachesCleared) "✓" else "—"} · ${res.closedAppsCount} apps cerradas · +${res.ramFreedMb} MB${if (res.mediaRefreshed) " · Medios ✓" else ""}",
+                                "Last run: Cache ${if (res.cachesCleared) "✓" else "—"} · ${res.closedAppsCount} apps closed · +${res.ramFreedMb} MB${if (res.mediaRefreshed) " · Media ✓" else ""}"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+
+        // Toggle: Actualizar también la biblioteca multimedia
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ToolIconBadge(icon = Icons.Filled.PermMedia, accent = CategoryAccents.Automation, size = 38.dp, iconSize = 19.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("Actualizar también la biblioteca multimedia", "Also Refresh Media Library"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            tr("Vuelve a indexar galería, fotos y descargas durante la limpieza", "Rescans gallery, photos & downloads during Quick Clean"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = refreshMedia,
+                        onCheckedChange = { v ->
+                            refreshMedia = v
+                            MaintenanceManager.setRefreshMediaEnabled(context, v)
+                        }
+                    )
+                }
+            }
+        }
+
+        // Action 1: Borrar caché de todas las apps
+        item {
+            MaintenanceActionCard(
+                title = tr("Borrar caché de todas las apps", "Clear All App Caches"),
+                subtitle = tr("Ejecuta pm trim-caches para liberar espacio temporal", "Runs pm trim-caches to reclaim temporary storage"),
+                icon = Icons.Filled.DeleteSweep,
+                accent = CategoryAccents.Connectivity,
+                enabled = !busy
+            ) {
+                scope.launch {
+                    busy = true
+                    val ok = withContext(Dispatchers.IO) { MaintenanceManager.clearAllCaches() }
+                    busy = false
+                    Toast.makeText(
+                        context,
+                        if (ok) AppLocaleManager.tr(context, "Caché de todas las apps borrada", "Cleared all app caches")
+                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        // Action 2: Cerrar apps en segundo plano
+        item {
+            MaintenanceActionCard(
+                title = tr("Cerrar apps en segundo plano", "Close Background Apps"),
+                subtitle = tr("Detiene apps de usuario respetando tus exclusiones", "Force-stops user apps while skipping excluded packages"),
+                icon = Icons.Filled.StopCircle,
+                accent = CategoryAccents.Performance,
+                enabled = !busy
+            ) {
+                scope.launch {
+                    busy = true
+                    val closed = withContext(Dispatchers.IO) { MaintenanceManager.closeBackgroundApps(context) }
+                    metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
+                    busy = false
+                    Toast.makeText(
+                        context,
+                        AppLocaleManager.tr(context, "Se cerraron $closed app(s) en segundo plano", "Closed $closed background app(s)"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        // Action 3: Lista de exclusiones
+        item {
+            MaintenanceActionCard(
+                title = tr("Lista de exclusiones", "Exclusions List"),
+                subtitle = tr("$exclusionCount app(s) protegidas contra el cierre automático", "$exclusionCount app(s) protected from background closing"),
+                icon = Icons.Filled.Shield,
+                accent = CategoryAccents.Apps,
+                enabled = true,
+                onClick = onOpenExclusions
+            )
+        }
+
+        // Action 4: Limpiador de WhatsApp
+        item {
+            MaintenanceActionCard(
+                title = tr("Limpiador de WhatsApp", "WhatsApp Cleaner"),
+                subtitle = tr("Escanea y elimina archivos multimedia de WA y Business", "Scan and clean WhatsApp & Business media folders"),
+                icon = Icons.Filled.CleaningServices,
+                accent = CategoryAccents.Battery,
+                enabled = true,
+                onClick = onOpenWhatsAppCleaner
+            )
+        }
+    }
+}
+
+@Composable
+private fun MaintenanceActionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = { if (enabled) onClick() },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ToolIconBadge(icon = icon, accent = accent)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -196,7 +722,7 @@ fun CompileBoosterScreen() {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(tr("Optimizador ART (dex2oat)", "ART Compile Booster (dex2oat)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -204,13 +730,13 @@ fun CompileBoosterScreen() {
                             FilterChip(
                                 selected = filter == f,
                                 onClick = { filter = f },
-                                label = { Text(f.displayLabel(es)) }
+                                label = { Text(f.displayLabel(es), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
                     Text(filter.displayDesc(es), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text(tr("Forzar recompilación (-f)", "Force recompile (-f)"))
+                        Text(tr("Forzar recompilación (-f)", "Force recompile (-f)"), modifier = Modifier.weight(1f).padding(end = 12.dp))
                         Switch(checked = force, onCheckedChange = { force = it })
                     }
                     if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -238,7 +764,7 @@ fun CompileBoosterScreen() {
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(tr("Compilar todos los paquetes (-a)", "Compile All Packages (-a)")) }
+                    ) { Text(tr("Compilar todos los paquetes (-a)", "Compile All Packages (-a)"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
                     if (statusLog.isNotBlank()) {
                         Text(statusLog, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -259,7 +785,7 @@ fun CompileBoosterScreen() {
         }
 
         items(visibleApps, key = { it.packageName }) { app ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -267,11 +793,12 @@ fun CompileBoosterScreen() {
                 ) {
                     AppIconView(packageName = app.packageName, contentDescription = app.label)
                     Column(Modifier.weight(1f)) {
-                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         enabled = !busy,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -287,123 +814,7 @@ fun CompileBoosterScreen() {
                                 ).show()
                             }
                         }
-                    ) { Text(tr("Compilar", "Compile")) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun OptimizerScreen() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var metrics by remember { mutableStateOf(SystemMetricsReader.read(context)) }
-    var overlayActive by remember { mutableStateOf(FpsOverlayService.isRunning) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
-            delay(2000L)
-        }
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Monitor de sistema y optimizador RAM", "Live System Meter & RAM Optimizer"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    val ramPct = if (metrics.totalRamMb > 0) metrics.usedRamMb.toFloat() / metrics.totalRamMb else 0f
-                    Text(
-                        tr(
-                            "RAM: ${metrics.usedRamMb} MB / ${metrics.totalRamMb} MB (${metrics.availRamMb} MB libres)",
-                            "RAM: ${metrics.usedRamMb} MB / ${metrics.totalRamMb} MB (${metrics.availRamMb} MB free)"
-                        )
-                    )
-                    LinearProgressIndicator(progress = { ramPct.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                    Text(
-                        tr(
-                            "Pantalla: ${RefreshRateManager.getActiveRate(context).toInt()} Hz · Núcleos CPU: ${metrics.cpuCoreCount}",
-                            "Display: ${RefreshRateManager.getActiveRate(context).toInt()} Hz · CPU Cores: ${metrics.cpuCoreCount}"
-                        )
-                    )
-                    metrics.maxTempCelsius?.let {
-                        Text(tr("Sensor térmico máx: ${String.format("%.1f °C", it)}", "Peak Thermal Sensor: ${String.format("%.1f °C", it)}"))
-                    }
-                    val freqLine = metrics.cpuFreqsMhz.mapIndexed { i, mhz -> "C$i:${mhz}MHz" }.joinToString("  ")
-                    Text(freqLine, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    val ok = withContext(Dispatchers.IO) { MemoryBooster.boost() }
-                                    metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
-                                    Toast.makeText(
-                                        context,
-                                        if (ok) AppLocaleManager.tr(context, "RAM liberada (am kill-all + cachés)", "RAM Boosted (am kill-all + trim caches)")
-                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(tr("Liberar RAM ahora", "Boost RAM Now")) }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("Ventana flotante FPS / RAM / CPU", "Floating FPS / RAM / CPU Overlay"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                tr(
-                                    "Muestra Hz en tiempo real, RAM, MHz de CPU y temperatura sobre otras apps.",
-                                    "Displays live refresh rate, RAM, CPU MHz and temperature over all apps."
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = overlayActive,
-                            onCheckedChange = { wantOn ->
-                                if (wantOn && !Settings.canDrawOverlays(context)) {
-                                    val intent = Intent(
-                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        Uri.parse("package:${context.packageName}")
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    context.startActivity(intent)
-                                    Toast.makeText(
-                                        context,
-                                        AppLocaleManager.tr(context, "Concede primero el permiso de mostrar sobre otras apps", "Grant Display Over Other Apps permission first"),
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                } else {
-                                    val svc = Intent(context, FpsOverlayService::class.java)
-                                    if (wantOn) {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(svc)
-                                        else context.startService(svc)
-                                    } else {
-                                        context.stopService(svc)
-                                    }
-                                    overlayActive = wantOn
-                                }
-                            }
-                        )
-                    }
+                    ) { Text(tr("Compilar", "Compile"), maxLines = 1, softWrap = false) }
                 }
             }
         }
@@ -426,24 +837,23 @@ fun GameModeScreen() {
         item {
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(tr("Modo Juego", "Game Mode"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
                                 if (active) tr(
-                                    "Activo — Máximos Hz, caché de texturas 96 MB, límite en segundo plano, sincronización desactivada y RAM liberada",
-                                    "Active — Max Hz, 96MB Texture Cache, BG Limit, Sync Off, RAM Boosted"
+                                    "Activo — Máximos Hz, caché de texturas 96 MB, límite en segundo plano y RAM liberada",
+                                    "Active — Max Hz, 96MB Texture Cache, BG Limit, Sync Off & RAM Boosted"
                                 ) else tr(
-                                    "Inactivo — Restaura los Hz, caché HWUI, sincronización y procesos previos al desactivarlo",
+                                    "Inactivo — Restaura los Hz, caché HWUI, sincronización y procesos al apagarlo",
                                     "Inactive — Restores previous refresh rate, HWUI cache, sync & BG limit when off"
                                 ),
                                 style = MaterialTheme.typography.bodySmall
@@ -467,13 +877,13 @@ fun GameModeScreen() {
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Apps protegidas / excluidas en Modo Juego", "Protected / Excluded Apps during Game Mode"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Apps protegidas en Modo Juego", "Protected Apps during Game Mode"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = pkgInput,
                         onValueChange = { pkgInput = it },
-                        label = { Text(tr("Nombre del paquete (ej. com.discord)", "Package name (e.g. com.discord)")) },
+                        label = { Text(tr("Paquete (ej. com.discord)", "Package name (e.g. com.discord)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -485,24 +895,28 @@ fun GameModeScreen() {
                             exclusions = next
                             pkgInput = ""
                         }
-                    ) { Text(tr("Agregar exclusión", "Add Exclusion")) }
+                    ) { Text(tr("Agregar exclusión", "Add Exclusion"), maxLines = 1) }
                 }
             }
         }
 
         items(exclusions.sorted(), key = { it }) { pkg ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(pkg, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = {
-                        val next = exclusions - pkg
-                        GameModeController.setExcludedPackages(context, next)
-                        exclusions = next
-                    }) { Text(tr("Quitar", "Remove")) }
+                    AppIconView(packageName = pkg, size = 34.dp)
+                    Text(pkg, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    OutlinedButton(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        onClick = {
+                            val next = exclusions - pkg
+                            GameModeController.setExcludedPackages(context, next)
+                            exclusions = next
+                        }
+                    ) { Text(tr("Quitar", "Remove"), maxLines = 1, softWrap = false) }
                 }
             }
         }
@@ -520,9 +934,6 @@ fun GraphicsHwuiScreen() {
     var dirtyRegions by remember { mutableStateOf(false) }
     var overdraw by remember { mutableStateOf(false) }
     var hwOverlaysOff by remember { mutableStateOf(HwuiTweaksManager.areHwOverlaysDisabled(context)) }
-    var angleMap by remember { mutableStateOf(DeveloperOptionsManager.getAngleDriverSelections(context)) }
-    var anglePkg by remember { mutableStateOf("") }
-    var angleDriver by remember { mutableStateOf("angle") }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -539,10 +950,10 @@ fun GraphicsHwuiScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(tr("Renderizador HWUI / Skia", "HWUI / Skia Renderer"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         HwuiTweaksManager.rendererOptions.forEach { (key, label) ->
                             val displayLabel = if (key == "default") tr("Por defecto", "System Default") else label
                             FilterChip(
@@ -559,13 +970,13 @@ fun GraphicsHwuiScreen() {
                                         ).show()
                                     }
                                 },
-                                label = { Text(displayLabel) }
+                                label = { Text(displayLabel, maxLines = 1, softWrap = false) }
                             )
                         }
                     }
 
-                    Text(tr("Tamaño de caché de texturas (MB)", "Texture Cache Size (MB)"), style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Caché de texturas (MB)", "Texture Cache Size (MB)"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         HwuiTweaksManager.textureCacheOptions.forEach { mb ->
                             FilterChip(
                                 selected = texCache == mb,
@@ -577,14 +988,14 @@ fun GraphicsHwuiScreen() {
                                             context,
                                             if (ok) AppLocaleManager.tr(
                                                 context,
-                                                "Caché de texturas: ${if (mb == 0) "Por defecto" else "${mb}MB"}",
+                                                "Caché: ${if (mb == 0) "Por defecto" else "${mb}MB"}",
                                                 "Texture cache: ${if (mb == 0) "Default" else "${mb}MB"}"
                                             ) else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
                                 },
-                                label = { Text(if (mb == 0) tr("Por defecto", "Default") else "${mb} MB") }
+                                label = { Text(if (mb == 0) tr("Auto", "Default") else "${mb} MB", maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -595,7 +1006,7 @@ fun GraphicsHwuiScreen() {
                             renderer = "default"; texCache = 0; dirtyRegions = false; overdraw = false; hwOverlaysOff = false
                             Toast.makeText(context, AppLocaleManager.tr(context, "Ajustes HWUI restablecidos", "HWUI tweaks reset"), Toast.LENGTH_SHORT).show()
                         }
-                    }) { Text(tr("Restablecer ajustes HWUI", "Reset All HWUI Tweaks")) }
+                    }) { Text(tr("Restablecer HWUI", "Reset HWUI Tweaks"), maxLines = 1) }
                 }
             }
         }
@@ -634,60 +1045,10 @@ fun GraphicsHwuiScreen() {
                 }
             }
         }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Forzar driver gráfico (ANGLE vs Nativo)", "Graphics API Override (ANGLE vs Native)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = anglePkg,
-                        onValueChange = { anglePkg = it },
-                        label = { Text(tr("Nombre del paquete objetivo", "Target package name")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("angle", "native", "default").forEach { d ->
-                            FilterChip(selected = angleDriver == d, onClick = { angleDriver = d }, label = { Text(d.uppercase()) })
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            enabled = anglePkg.isNotBlank(),
-                            onClick = {
-                                scope.launch {
-                                    val ok = withContext(Dispatchers.IO) {
-                                        DeveloperOptionsManager.setAngleDriverSelection(context, anglePkg.trim(), angleDriver)
-                                    }
-                                    if (ok) {
-                                        angleMap = DeveloperOptionsManager.getAngleDriverSelections(context)
-                                        anglePkg = ""
-                                    }
-                                    Toast.makeText(
-                                        context,
-                                        if (ok) AppLocaleManager.tr(context, "Driver gráfico actualizado", "Graphics driver updated")
-                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                        ) { Text(tr("Aplicar driver", "Set Driver")) }
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.clearAngleDriverSelections(context) }
-                                if (ok) angleMap = emptyMap()
-                            }
-                        }) { Text(tr("Limpiar todo", "Clear All")) }
-                    }
-                    angleMap.forEach { (p, d) ->
-                        Text("• $p → $d", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    }
-                }
-            }
-        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppThreadingScreen() {
     val context = LocalContext.current
@@ -710,7 +1071,7 @@ fun AppThreadingScreen() {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(tr("Topología de clústeres CPU", "CPU Topology Clusters"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     clusters.forEach { c ->
@@ -739,35 +1100,46 @@ fun AppThreadingScreen() {
         }
 
         items(filtered, key = { it.pid }) { proc ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(proc.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text("PID ${proc.pid}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AppIconView(packageName = proc.name.substringBefore(':'), size = 34.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(proc.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("PID ${proc.pid}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         clusters.lastOrNull()?.let { big ->
-                            OutlinedButton(onClick = {
+                            OutlinedButton(
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                onClick = {
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) { AppThreadingManager.setAffinity(proc.pid, big.cores) }
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Fijado a ${big.name}", "Pinned to ${big.name}")
+                                            else AppLocaleManager.tr(context, "Requiere Root o Shizuku", "Requires Root/Shizuku"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            ) { Text(tr("Núcleos grandes", "Pin Big Cores"), maxLines = 1, softWrap = false) }
+                        }
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            onClick = {
                                 scope.launch {
-                                    val ok = withContext(Dispatchers.IO) { AppThreadingManager.setAffinity(proc.pid, big.cores) }
+                                    val ok = withContext(Dispatchers.IO) { AppThreadingManager.setPriority(proc.pid, -10) }
                                     Toast.makeText(
                                         context,
-                                        if (ok) AppLocaleManager.tr(context, "Fijado a ${big.name}", "Pinned to ${big.name}")
-                                        else AppLocaleManager.tr(context, "Requiere Root o Shizuku", "Requires Root/Shizuku"),
+                                        if (ok) AppLocaleManager.tr(context, "Prioridad aumentada (-10)", "Priority boosted (-10)")
+                                        else AppLocaleManager.tr(context, "Requiere Root", "Requires Root"),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
-                            }) { Text(tr("Fijar núcleos grandes", "Pin Big Cores")) }
-                        }
-                        OutlinedButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { AppThreadingManager.setPriority(proc.pid, -10) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Prioridad aumentada (-10)", "Priority boosted (-10)")
-                                    else AppLocaleManager.tr(context, "Requiere Root", "Requires Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
                             }
-                        }) { Text(tr("Alta prioridad", "High Priority")) }
+                        ) { Text(tr("Alta prioridad", "High Priority"), maxLines = 1, softWrap = false) }
                     }
                 }
             }

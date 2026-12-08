@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.BuildConfig
 import dev.anjelojcr.slimdroid.R
@@ -116,7 +117,7 @@ fun ProfilesScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(tr("Acciones automáticas en primer plano", "Foreground App Auto-Actions"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
                             tr(
@@ -145,11 +146,21 @@ fun ProfilesScreen() {
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Perfiles del sistema (${profiles.size})", "System Profiles (${profiles.size})"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Button(onClick = { showAddDialog = true }) {
+                Text(
+                    tr("Perfiles (${profiles.size})", "Profiles (${profiles.size})"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Button(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    onClick = { showAddDialog = true }
+                ) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(4.dp))
-                    Text(tr("Nuevo perfil", "New Profile"))
+                    Text(tr("Nuevo", "New"), maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -158,19 +169,29 @@ fun ProfilesScreen() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(profile.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Row {
-                            Button(onClick = {
-                                scope.launch {
-                                    val ok = withContext(Dispatchers.IO) { ProfileManager.apply(context, profile) }
-                                    Toast.makeText(
-                                        context,
-                                        if (ok) AppLocaleManager.tr(context, "Perfil aplicado: ${profile.name}", "Applied ${profile.name}")
-                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                        Text(
+                            profile.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Button(
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                onClick = {
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) { ProfileManager.apply(context, profile) }
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Perfil aplicado: ${profile.name}", "Applied ${profile.name}")
+                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                                 }
-                            }) { Text(tr("Aplicar", "Apply")) }
+                            ) { Text(tr("Aplicar", "Apply"), maxLines = 1, softWrap = false) }
                             IconButton(onClick = {
                                 val next = profiles.filterNot { it.id == profile.id }
                                 profiles = next
@@ -306,16 +327,18 @@ fun TerminalScreen() {
                         Button(
                             enabled = commandInput.isNotBlank() && !running,
                             onClick = { exec(commandInput.trim()) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Filled.PlayArrow, null)
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("Ejecutar", "Run"))
+                            Text(tr("Ejecutar", "Run"), maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             enabled = commandInput.isNotBlank(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             onClick = { showSavePreset = true }
-                        ) { Text(tr("Guardar", "Save")) }
+                        ) { Text(tr("Guardar", "Save"), maxLines = 1, softWrap = false) }
                     }
                     if (running) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
@@ -371,9 +394,9 @@ fun TerminalScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(preset.command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                        Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(preset.command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { commandInput = preset.command; exec(preset.command) }) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = tr("Ejecutar", "Run"))
@@ -428,13 +451,19 @@ fun NotifyHubScreen() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Centro de notificaciones (Reglas, Flash, Encendido e Historial)", "Notification Hub (Rules, Flash, Wake & Log)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
                             }
-                        }) { Text(tr("Acceso notificaciones", "Notification Access")) }
-                        Button(onClick = { showAddRule = true }) { Text(tr("+ Regla", "+ Rule")) }
+                        ) { Text(tr("Acceso notif.", "Notif. Access"), maxLines = 1, softWrap = false) }
+                        Button(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = { showAddRule = true }
+                        ) { Text(tr("+ Regla", "+ Rule"), maxLines = 1, softWrap = false) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(selected = !showLogsTab, onClick = { showLogsTab = false }, label = { Text(tr("Reglas (${rules.size})", "Rules (${rules.size})")) })
@@ -463,8 +492,8 @@ fun NotifyHubScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(rule.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(rule.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${tr("Acción", "Action")}: ${rule.action.displayLabel(es)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                             Text(
                                 "${tr("Paquete", "Pkg")}: ${rule.packageFilter.ifBlank { tr("Cualquiera", "Any") }} · ${tr("Palabra", "Keyword")}: ${rule.keywordFilter.ifBlank { tr("Cualquiera", "Any") }}",
@@ -607,9 +636,19 @@ private fun ActionSlotCard(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
                 if (selected != ButtonActionType.NONE) {
-                    TextButton(onClick = onTest) { Text(tr("Probar", "Test Action")) }
+                    TextButton(
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        onClick = onTest
+                    ) { Text(tr("Probar", "Test"), maxLines = 1, softWrap = false) }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -735,13 +774,13 @@ fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
     ) {
         item {
             Button(onClick = onOpenActivityLauncher, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Abrir lanzador completo de actividades", "Open Full App Activity Launcher"))
+                Text(tr("Abrir lanzador de actividades", "Open App Activity Launcher"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
         items(itemsList) { (label, action) ->
             Card(onClick = { action() }, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                     Icon(Icons.Filled.PlayArrow, null)
                 }
             }
@@ -824,7 +863,10 @@ fun SettingsAndBackupScreen(
                         Text(
                             text = stringResource(R.string.updater_title),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
                         when (updateResult) {
                             is UpdateCheckResult.UpdateAvailable -> StatusPill(
@@ -937,11 +979,19 @@ fun SettingsAndBackupScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { exportLauncher.launch("SlimDroid-backup.json") }, modifier = Modifier.weight(1f)) {
-                            Text(tr("Exportar JSON", "Export JSON"))
+                        Button(
+                            onClick = { exportLauncher.launch("SlimDroid-backup.json") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(tr("Exportar JSON", "Export JSON"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
-                        OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.weight(1f)) {
-                            Text(tr("Importar JSON", "Import JSON"))
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(tr("Importar JSON", "Import JSON"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
