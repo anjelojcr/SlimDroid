@@ -1,0 +1,479 @@
+package dev.anjelojcr.slimdroid.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.provider.Settings
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import dev.anjelojcr.slimdroid.tools.CarrierNameManager
+import dev.anjelojcr.slimdroid.tools.HotspotClient
+import dev.anjelojcr.slimdroid.tools.HotspotManager
+import dev.anjelojcr.slimdroid.tools.LinkCleaner
+import dev.anjelojcr.slimdroid.tools.OtpCopierManager
+import dev.anjelojcr.slimdroid.tools.QrCodeRenderer
+import dev.anjelojcr.slimdroid.tools.ScreenshotItem
+import dev.anjelojcr.slimdroid.tools.ScreenshotManager
+import dev.anjelojcr.slimdroid.tools.WhatsAppCategoryUsage
+import dev.anjelojcr.slimdroid.tools.WhatsAppCleanerManager
+import dev.anjelojcr.slimdroid.tools.WifiNetworkEntry
+import dev.anjelojcr.slimdroid.tools.WifiPasswordsManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun WifiPasswordsScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var networks by remember { mutableStateOf<List<WifiNetworkEntry>>(emptyList()) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var qrNetwork by remember { mutableStateOf<WifiNetworkEntry?>(null) }
+
+    LaunchedEffect(Unit) {
+        val (list, msg) = withContext(Dispatchers.IO) { WifiPasswordsManager.readSavedNetworks() }
+        networks = list
+        notice = msg
+        loading = false
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (loading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+        notice?.let { msg ->
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(msg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
+        items(networks, key = { it.ssid }) { net ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(net.ssid, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            net.password ?: "(${net.security})",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    net.password?.let { pwd ->
+                        IconButton(onClick = {
+                            val cm = context.getSystemService(ClipboardManager::class.java)
+                            cm?.setPrimaryClip(ClipData.newPlainText("Wi-Fi Password", pwd))
+                            Toast.makeText(context, "Password copied", Toast.LENGTH_SHORT).show()
+                        }) { Icon(Icons.Filled.ContentCopy, contentDescription = "Copy") }
+                    }
+                    IconButton(onClick = { qrNetwork = net }) {
+                        Icon(Icons.Filled.QrCode2, contentDescription = "QR")
+                    }
+                }
+            }
+        }
+    }
+
+    qrNetwork?.let { net ->
+        val bmp = remember(net) { QrCodeRenderer.render(net.toQrPayload(), 512) }
+        AlertDialog(
+            onDismissRequest = { qrNetwork = null },
+            title = { Text(net.ssid) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    bmp?.let { Image(bitmap = it, contentDescription = "Wi-Fi QR", modifier = Modifier.size(220.dp)) }
+                    Text(net.toQrPayload(), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                }
+            },
+            confirmButton = { TextButton(onClick = { qrNetwork = null }) { Text("Close") } }
+        )
+    }
+}
+
+@Composable
+fun HotspotManagerScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var clients by remember { mutableStateOf<List<HotspotClient>>(emptyList()) }
+    var summary by remember { mutableStateOf("") }
+
+    suspend fun refresh() {
+        clients = withContext(Dispatchers.IO) { HotspotManager.readConnectedClients() }
+        summary = withContext(Dispatchers.IO) { HotspotManager.getTetheringSummary() }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Hotspot & Tethering Monitor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(summary, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { scope.launch { refresh() } }) { Text("Refresh") }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }) { Text("System Settings") }
+                    }
+                }
+            }
+        }
+
+        item { Text("Detected Clients (${clients.size})", style = MaterialTheme.typography.titleSmall) }
+        items(clients) { c ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(c.ip, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                    Text("MAC: ${c.mac} · ${c.iface} · ${c.state}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CarrierNameScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val info = remember { CarrierNameManager.readCarrierInfo(context) }
+    var customLabel by remember { mutableStateOf("") }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Carrier & SIM Info", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Network Operator: ${info.operatorName}")
+                    Text("SIM Operator: ${info.simOperatorName}")
+                    Text("Country ISO: ${info.networkCountry}")
+                    OutlinedTextField(
+                        value = customLabel,
+                        onValueChange = { customLabel = it },
+                        label = { Text("Custom carrier tag") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        enabled = customLabel.isNotBlank(),
+                        onClick = {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { CarrierNameManager.setCarrierOverrideHint(customLabel.trim()) }
+                                Toast.makeText(context, if (ok) "Saved carrier label preference" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) { Text("Save Label") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WhatsAppCleanerScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var itemsList by remember { mutableStateOf<List<WhatsAppCategoryUsage>>(emptyList()) }
+    var scanning by remember { mutableStateOf(true) }
+
+    suspend fun scan() {
+        scanning = true
+        itemsList = withContext(Dispatchers.IO) { WhatsAppCleanerManager.scan() }
+        scanning = false
+    }
+
+    LaunchedEffect(Unit) { scan() }
+
+    val totalBytes = itemsList.sumOf { it.totalBytes }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("WhatsApp & Business Media Cleaner", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Total reclaimable: ${Formatter.formatShortFileSize(context, totalBytes)}")
+                    if (scanning) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(enabled = !scanning, onClick = { scope.launch { scan() } }) { Text("Rescan Folders") }
+                }
+            }
+        }
+        if (!scanning && itemsList.isEmpty()) {
+            item { Text("No WhatsApp media files found (or grant storage / Shizuku access).", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        items(itemsList, key = { it.id }) { cat ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(cat.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("${cat.fileCount} files · ${Formatter.formatShortFileSize(context, cat.totalBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { WhatsAppCleanerManager.deleteCategory(cat) }
+                            Toast.makeText(context, if (ok) "Cleaned ${cat.title}" else "Unable to delete", Toast.LENGTH_SHORT).show()
+                            scan()
+                        }
+                    }) { Icon(Icons.Filled.Delete, contentDescription = "Clean") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LinkCleanerScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var cleaned by remember { mutableStateOf("") }
+    var resolving by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Link Cleaner & Tracker Stripper", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Removes utm_*, fbclid, gclid, igshid, si, tracking params & unwraps redirects. Also works from the Android Share sheet!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = {
+                            input = it
+                            cleaned = LinkCleaner.cleanUrl(it)
+                        },
+                        label = { Text("Paste URL") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = input.isNotBlank() && !resolving,
+                            onClick = {
+                                scope.launch {
+                                    resolving = true
+                                    cleaned = withContext(Dispatchers.IO) { LinkCleaner.resolveAndClean(input) }
+                                    resolving = false
+                                }
+                            }
+                        ) { Text("Unwrap & Clean") }
+                        OutlinedButton(
+                            enabled = cleaned.isNotBlank(),
+                            onClick = {
+                                val cm = context.getSystemService(ClipboardManager::class.java)
+                                cm?.setPrimaryClip(ClipData.newPlainText("Clean URL", cleaned))
+                                Toast.makeText(context, "Cleaned URL copied", Toast.LENGTH_SHORT).show()
+                            }
+                        ) { Text("Copy") }
+                    }
+                    if (cleaned.isNotBlank()) {
+                        Text(cleaned, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OtpCopierScreen() {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(OtpCopierManager.isEnabled(context)) }
+    var sample by remember { mutableStateOf("Your verification code is 482910. Valid for 5 minutes.") }
+    var history by remember { mutableStateOf(OtpCopierManager.getHistory(context)) }
+    val extracted = remember(sample) { OtpCopierManager.extractOtp(sample) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("OTP Auto-Copier", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Automatically extracts 2FA/OTP codes from incoming notifications and copies them to clipboard.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = enabled, onCheckedChange = {
+                            enabled = it
+                            OtpCopierManager.setEnabled(context, it)
+                        })
+                    }
+                    OutlinedButton(onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }) { Text("Grant Notification Access") }
+
+                    OutlinedTextField(
+                        value = sample,
+                        onValueChange = { sample = it },
+                        label = { Text("Test OTP Detector") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = if (extracted != null) "Detected OTP: $extracted" else "No OTP detected in sample text",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Recent Captured Codes (${history.size})", style = MaterialTheme.typography.titleSmall)
+                if (history.isNotEmpty()) {
+                    TextButton(onClick = {
+                        OtpCopierManager.clearHistory(context)
+                        history = emptyList()
+                    }) { Text("Clear") }
+                }
+            }
+        }
+        items(history) { item ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Text(item, modifier = Modifier.padding(12.dp), fontFamily = FontFamily.Monospace)
+            }
+        }
+    }
+}
+
+@Composable
+fun ScreenshotActionsScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var shots by remember { mutableStateOf<List<ScreenshotItem>>(emptyList()) }
+
+    suspend fun reload() {
+        shots = withContext(Dispatchers.IO) { ScreenshotManager.listRecent() }
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    scope.launch {
+                        val path = withContext(Dispatchers.IO) { ScreenshotManager.captureViaShell() }
+                        Toast.makeText(context, if (path != null) "Captured $path" else "Requires Shizuku/Root", Toast.LENGTH_SHORT).show()
+                        reload()
+                    }
+                }, modifier = Modifier.weight(1f)) { Text("Capture Screen") }
+                OutlinedButton(onClick = { scope.launch { reload() } }) { Text("Refresh") }
+            }
+        }
+
+        if (shots.isEmpty()) {
+            item { Text("No screenshots readable in Pictures/Screenshots.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+
+        items(shots, key = { it.file.absolutePath }) { shot ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(shot.file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(Formatter.formatShortFileSize(context, shot.sizeBytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
+                        runCatching {
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", shot.file)
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/*"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(share, "Share Screenshot"))
+                        }
+                    }) { Icon(Icons.Filled.Share, contentDescription = "Share") }
+                    IconButton(onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { shot.file.delete() }
+                            reload()
+                        }
+                    }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+                }
+            }
+        }
+    }
+}

@@ -9,15 +9,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.ShizukuEngine
-import dev.anjelojcr.slimdroid.ui.DebloaterScreen
+import dev.anjelojcr.slimdroid.ui.SlimDroidRoot
 import dev.anjelojcr.slimdroid.ui.theme.SlimDroidTheme
 import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
 
     private var shizukuSignal by mutableIntStateOf(0)
+    private var themeSignal by mutableIntStateOf(0)
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         shizukuSignal++
@@ -49,8 +51,13 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            SlimDroidTheme {
-                DebloaterScreen(shizukuSignal = shizukuSignal)
+            val dynamic = themeSignal.let { SystemSettingsManager.isDynamicColor(this) }
+            val pureBlack = themeSignal.let { SystemSettingsManager.isPureBlack(this) }
+            SlimDroidTheme(dynamicColor = dynamic, pureBlack = pureBlack) {
+                SlimDroidRoot(
+                    shizukuSignal = shizukuSignal,
+                    onThemeChanged = { themeSignal++ }
+                )
             }
         }
     }

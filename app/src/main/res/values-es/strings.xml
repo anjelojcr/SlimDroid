@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SlimDroid</string>
-    <string name="app_subtitle">Debloater Android</string>
+    <string name="app_subtitle">Caja de herramientas Android</string>
+    <string name="tool_link_cleaner">Limpiador de enlaces</string>
 
     <!-- Acciones comunes -->
     <string name="action_refresh">Actualizar</string>

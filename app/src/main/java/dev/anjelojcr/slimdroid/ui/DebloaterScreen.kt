@@ -112,7 +112,8 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebloaterScreen(
-    shizukuSignal: Int
+    shizukuSignal: Int,
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -308,41 +309,43 @@ fun DebloaterScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        StatusPill(
-                            label = backendStatusLabel(backendStatus),
-                            tone = backendStatusTone(backendStatus),
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .clickable { showSetupDialog = true }
-                        )
+            if (!embedded) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            StatusPill(
+                                label = backendStatusLabel(backendStatus),
+                                tone = backendStatusTone(backendStatus),
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .clickable { showSetupDialog = true }
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            enabled = !isLoading && !isBusy,
+                            onClick = { scope.launch { reloadAll(probeRoot = true) } }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = stringResource(R.string.action_refresh)
+                            )
+                        }
+                        IconButton(onClick = { showSetupDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Security,
+                                contentDescription = stringResource(R.string.action_setup)
+                            )
+                        }
                     }
-                },
-                actions = {
-                    IconButton(
-                        enabled = !isLoading && !isBusy,
-                        onClick = { scope.launch { reloadAll(probeRoot = true) } }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.action_refresh)
-                        )
-                    }
-                    IconButton(onClick = { showSetupDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.Security,
-                            contentDescription = stringResource(R.string.action_setup)
-                        )
-                    }
-                }
-            )
+                )
+            }
         },
         bottomBar = {
             if (selectedAppObjects.isNotEmpty()) {

@@ -1,0 +1,279 @@
+package dev.anjelojcr.slimdroid.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.anjelojcr.slimdroid.R
+import dev.anjelojcr.slimdroid.data.BackendStatus
+import dev.anjelojcr.slimdroid.shell.CommandExecutor
+import dev.anjelojcr.slimdroid.shell.RootEngine
+import dev.anjelojcr.slimdroid.shell.SetupHelper
+import dev.anjelojcr.slimdroid.ui.components.SetupDialog
+import dev.anjelojcr.slimdroid.ui.components.StatusPill
+import dev.anjelojcr.slimdroid.ui.components.StatusTone
+import dev.anjelojcr.slimdroid.ui.screens.ActivityLauncherScreen
+import dev.anjelojcr.slimdroid.ui.screens.AlarmRevealerScreen
+import dev.anjelojcr.slimdroid.ui.screens.ApkExtractorScreen
+import dev.anjelojcr.slimdroid.ui.screens.ApkInstallerScreen
+import dev.anjelojcr.slimdroid.ui.screens.AppThreadingScreen
+import dev.anjelojcr.slimdroid.ui.screens.AutoForceStopScreen
+import dev.anjelojcr.slimdroid.ui.screens.BatteryHealthScreen
+import dev.anjelojcr.slimdroid.ui.screens.BatteryTweaksScreen
+import dev.anjelojcr.slimdroid.ui.screens.ButtonRemapperScreen
+import dev.anjelojcr.slimdroid.ui.screens.CarrierNameScreen
+import dev.anjelojcr.slimdroid.ui.screens.CompileBoosterScreen
+import dev.anjelojcr.slimdroid.ui.screens.DeveloperScreen
+import dev.anjelojcr.slimdroid.ui.screens.DozeWhitelistScreen
+import dev.anjelojcr.slimdroid.ui.screens.GameModeScreen
+import dev.anjelojcr.slimdroid.ui.screens.GraphicsHwuiScreen
+import dev.anjelojcr.slimdroid.ui.screens.HomeDashboardScreen
+import dev.anjelojcr.slimdroid.ui.screens.HotspotManagerScreen
+import dev.anjelojcr.slimdroid.ui.screens.LinkCleanerScreen
+import dev.anjelojcr.slimdroid.ui.screens.NotifyHubScreen
+import dev.anjelojcr.slimdroid.ui.screens.OptimizerScreen
+import dev.anjelojcr.slimdroid.ui.screens.OtpCopierScreen
+import dev.anjelojcr.slimdroid.ui.screens.PerAppWidthScreen
+import dev.anjelojcr.slimdroid.ui.screens.PermissionsScreen
+import dev.anjelojcr.slimdroid.ui.screens.ProfilesScreen
+import dev.anjelojcr.slimdroid.ui.screens.QsTilesScreen
+import dev.anjelojcr.slimdroid.ui.screens.RefreshRateScreen
+import dev.anjelojcr.slimdroid.ui.screens.ScreenshotActionsScreen
+import dev.anjelojcr.slimdroid.ui.screens.SettingsAndBackupScreen
+import dev.anjelojcr.slimdroid.ui.screens.ShortcutsScreen
+import dev.anjelojcr.slimdroid.ui.screens.StatusBarIconsScreen
+import dev.anjelojcr.slimdroid.ui.screens.SystemColorsScreen
+import dev.anjelojcr.slimdroid.ui.screens.TerminalScreen
+import dev.anjelojcr.slimdroid.ui.screens.WhatsAppCleanerScreen
+import dev.anjelojcr.slimdroid.ui.screens.WifiPasswordsScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class MainTab(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Filled.Home),
+    DEBLOATER("Debloater", Icons.Filled.DeleteSweep),
+    TOOLS("Tools", Icons.Filled.Build),
+    PROFILES("Profiles", Icons.Filled.Tune),
+    TERMINAL("Shell", Icons.Filled.Terminal)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SlimDroidRoot(
+    shizukuSignal: Int,
+    onThemeChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var currentTab by remember { mutableStateOf(MainTab.HOME) }
+    var activeTool by remember { mutableStateOf<ToolRoute?>(null) }
+    var showSetupDialog by remember { mutableStateOf(false) }
+
+    var selectedBackend by remember { mutableStateOf(CommandExecutor.getBackend()) }
+    var backendStatus by remember { mutableStateOf(CommandExecutor.resolveStatus(checkRoot = false)) }
+    var rootAvailable by remember { mutableStateOf(RootEngine.cachedStatus()) }
+    var isCheckingRoot by remember { mutableStateOf(false) }
+
+    LaunchedEffect(shizukuSignal) {
+        withContext(Dispatchers.IO) {
+            rootAvailable = RootEngine.isAvailable(forceRecheck = false)
+            backendStatus = CommandExecutor.resolveStatus(checkRoot = true)
+        }
+    }
+
+    BackHandler(enabled = activeTool != null) {
+        activeTool = null
+    }
+
+    Scaffold(
+        topBar = {
+            val tool = activeTool
+            TopAppBar(
+                navigationIcon = {
+                    if (tool != null) {
+                        IconButton(onClick = { activeTool = null }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                },
+                title = {
+                    if (tool != null) {
+                        Text(tool.title, fontWeight = FontWeight.Bold)
+                    } else {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            StatusPill(
+                                label = when (backendStatus) {
+                                    BackendStatus.SHIZUKU_ADB -> stringResource(R.string.backend_status_shizuku_adb)
+                                    BackendStatus.SHIZUKU_ROOT -> stringResource(R.string.backend_status_shizuku_root)
+                                    BackendStatus.DIRECT_ROOT -> stringResource(R.string.backend_status_direct_root)
+                                    BackendStatus.ADB_ONLY -> stringResource(R.string.backend_status_adb_only)
+                                },
+                                tone = if (backendStatus == BackendStatus.ADB_ONLY) StatusTone.WARNING else StatusTone.ACTIVE,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .clickable { showSetupDialog = true }
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showSetupDialog = true }) {
+                        Icon(Icons.Filled.Security, contentDescription = stringResource(R.string.action_setup))
+                    }
+                    if (tool != ToolRoute.SETTINGS_BACKUP) {
+                        IconButton(onClick = { activeTool = ToolRoute.SETTINGS_BACKUP }) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (activeTool == null) {
+                NavigationBar {
+                    MainTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentTab == tab,
+                            onClick = { currentTab = tab },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            val tool = activeTool
+            if (tool != null) {
+                when (tool) {
+                    ToolRoute.REFRESH_RATE -> RefreshRateScreen()
+                    ToolRoute.PER_APP_WIDTH -> PerAppWidthScreen()
+                    ToolRoute.STATUS_BAR_ICONS -> StatusBarIconsScreen()
+                    ToolRoute.SYSTEM_COLORS -> SystemColorsScreen()
+                    ToolRoute.DEBLOATER -> DebloaterScreen(shizukuSignal = shizukuSignal, embedded = true)
+                    ToolRoute.APK_EXTRACTOR -> ApkExtractorScreen()
+                    ToolRoute.APK_INSTALLER -> ApkInstallerScreen()
+                    ToolRoute.PERMISSIONS -> PermissionsScreen()
+                    ToolRoute.AUTO_FORCE_STOP -> AutoForceStopScreen()
+                    ToolRoute.ACTIVITY_LAUNCHER -> ActivityLauncherScreen()
+                    ToolRoute.COMPILE_BOOSTER -> CompileBoosterScreen()
+                    ToolRoute.OPTIMIZER -> OptimizerScreen()
+                    ToolRoute.GAME_MODE -> GameModeScreen()
+                    ToolRoute.GRAPHICS_HWUI -> GraphicsHwuiScreen()
+                    ToolRoute.APP_THREADING -> AppThreadingScreen()
+                    ToolRoute.BATTERY_TWEAKS -> BatteryTweaksScreen()
+                    ToolRoute.BATTERY_HEALTH -> BatteryHealthScreen()
+                    ToolRoute.DOZE_WHITELIST -> DozeWhitelistScreen()
+                    ToolRoute.ALARM_REVEALER -> AlarmRevealerScreen()
+                    ToolRoute.DEVELOPER -> DeveloperScreen()
+                    ToolRoute.QS_TILES -> QsTilesScreen()
+                    ToolRoute.BUTTON_REMAPPER -> ButtonRemapperScreen()
+                    ToolRoute.SHORTCUTS -> ShortcutsScreen(onOpenActivityLauncher = { activeTool = ToolRoute.ACTIVITY_LAUNCHER })
+                    ToolRoute.SETTINGS_BACKUP -> SettingsAndBackupScreen(
+                        onOpenSetup = { showSetupDialog = true },
+                        onThemeChanged = onThemeChanged
+                    )
+                    ToolRoute.WIFI_PASSWORDS -> WifiPasswordsScreen()
+                    ToolRoute.HOTSPOT -> HotspotManagerScreen()
+                    ToolRoute.CARRIER_NAME -> CarrierNameScreen()
+                    ToolRoute.WHATSAPP_CLEANER -> WhatsAppCleanerScreen()
+                    ToolRoute.LINK_CLEANER -> LinkCleanerScreen()
+                    ToolRoute.OTP_COPIER -> OtpCopierScreen()
+                    ToolRoute.SCREENSHOTS -> ScreenshotActionsScreen()
+                    ToolRoute.NOTIFY_HUB -> NotifyHubScreen()
+                }
+            } else {
+                when (currentTab) {
+                    MainTab.HOME -> HomeDashboardScreen()
+                    MainTab.DEBLOATER -> DebloaterScreen(shizukuSignal = shizukuSignal, embedded = true)
+                    MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected ->
+                        if (selected == ToolRoute.DEBLOATER) {
+                            currentTab = MainTab.DEBLOATER
+                        } else {
+                            activeTool = selected
+                        }
+                    })
+                    MainTab.PROFILES -> ProfilesScreen()
+                    MainTab.TERMINAL -> TerminalScreen()
+                }
+            }
+        }
+    }
+
+    if (showSetupDialog) {
+        SetupDialog(
+            selectedBackend = selectedBackend,
+            shizukuStage = SetupHelper.shizukuStage(context),
+            rootAvailable = rootAvailable,
+            isCheckingRoot = isCheckingRoot,
+            onSelectBackend = { backend ->
+                selectedBackend = backend
+                CommandExecutor.setBackend(context, backend)
+                scope.launch {
+                    backendStatus = withContext(Dispatchers.IO) { CommandExecutor.resolveStatus(checkRoot = true) }
+                }
+            },
+            onTestRoot = {
+                scope.launch {
+                    isCheckingRoot = true
+                    val granted = withContext(Dispatchers.IO) { RootEngine.isAvailable(forceRecheck = true) }
+                    rootAvailable = granted
+                    backendStatus = withContext(Dispatchers.IO) { CommandExecutor.resolveStatus(checkRoot = false) }
+                    isCheckingRoot = false
+                    Toast.makeText(
+                        context,
+                        if (granted) R.string.toast_root_granted else R.string.toast_root_denied,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            onDismiss = { showSetupDialog = false }
+        )
+    }
+}
