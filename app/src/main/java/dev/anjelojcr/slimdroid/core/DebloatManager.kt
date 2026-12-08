@@ -162,7 +162,10 @@ object DebloatManager {
 
     fun remove(context: Context, app: DebloatAppInfo): Boolean {
         if (app.isProtected) return false
-        val done = runPackageCommand(arrayOf("pm", "uninstall", "-k", "--user", USER, app.packageName))
+        var done = runPackageCommand(arrayOf("pm", "uninstall", "-k", "--user", USER, app.packageName))
+        if (!done) {
+            done = runPackageCommand(arrayOf("pm", "uninstall", "--user", USER, app.packageName))
+        }
         if (done) {
             DebloatStore(context).record(app.packageName, app.label, removed = true)
         }

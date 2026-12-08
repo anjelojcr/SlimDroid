@@ -1,7 +1,12 @@
 package dev.anjelojcr.slimdroid.ui.screens
 
+import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,18 +15,30 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -34,9 +51,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,8 +65,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AnimationPreset
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
@@ -55,9 +78,18 @@ import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.core.WidthPreset
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.AlwaysOnDisplayManager
+import dev.anjelojcr.slimdroid.tools.BatteryHealthManager
 import dev.anjelojcr.slimdroid.tools.CaffeineManager
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
+import dev.anjelojcr.slimdroid.tools.GameModeController
 import dev.anjelojcr.slimdroid.tools.MemoryBooster
+import dev.anjelojcr.slimdroid.tools.RefreshRateManager
+import dev.anjelojcr.slimdroid.tools.RotationManager
+import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
+import dev.anjelojcr.slimdroid.ui.components.MetricBadgeTile
+import dev.anjelojcr.slimdroid.ui.components.SectionHeader
+import dev.anjelojcr.slimdroid.ui.components.ToolIconBadge
+import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +107,7 @@ fun HomeDashboardScreen() {
     var animatorScale by remember { mutableFloatStateOf(SystemSettingsManager.getAnimatorScale(context)) }
     var animPresets by remember { mutableStateOf(SystemSettingsManager.getAnimationPresets(context)) }
     var showSaveAnimDialog by remember { mutableStateOf(false) }
+    var previewToggled by remember { mutableStateOf(false) }
 
     var widthDp by remember { mutableIntStateOf(SystemSettingsManager.getCurrentSmallestWidthDp(context)) }
     var widthInput by remember { mutableStateOf(widthDp.toString()) }
@@ -83,6 +116,25 @@ fun HomeDashboardScreen() {
 
     var aodEnabled by remember { mutableStateOf(AlwaysOnDisplayManager.isEnabled(context)) }
     var caffeineActive by remember { mutableStateOf(CaffeineManager.isActive()) }
+    var gameModeActive by remember { mutableStateOf(GameModeController.isActive(context)) }
+
+    var metrics by remember { mutableStateOf(SystemMetricsReader.read(context)) }
+    var batterySnap by remember { mutableStateOf(BatteryHealthManager.read(context)) }
+    val activeHz = remember { RefreshRateManager.getActiveRate(context).toInt() }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            metrics = SystemMetricsReader.read(context)
+            batterySnap = BatteryHealthManager.read(context)
+        }
+    }
+
+    val previewDurationMs = (500f * animatorScale.coerceIn(0f, 3f)).roundToInt().coerceAtLeast(1)
+    val previewOffset by animateFloatAsState(
+        targetValue = if (previewToggled) 1f else 0f,
+        animationSpec = tween(durationMillis = previewDurationMs),
+        label = "anim_preview"
+    )
 
     fun applyScales(w: Float, t: Float, a: Float) {
         windowScale = w; transitionScale = t; animatorScale = a
@@ -109,10 +161,87 @@ fun HomeDashboardScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Quick System Actions Strip
+        // Hero Device Telemetry Banner
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${metrics.cpuCoreCount} CPU cores",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = {
+                            scope.launch {
+                                metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
+                                batterySnap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) }
+                            }
+                        }) {
+                            Icon(Icons.Filled.Refresh, contentDescription = tr("Actualizar", "Refresh"))
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricBadgeTile(
+                            label = "RAM ${tr("libre", "free")}",
+                            value = "${metrics.availRamMb} MB",
+                            icon = Icons.Filled.Memory,
+                            accent = CategoryAccents.Performance,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MetricBadgeTile(
+                            label = tr("Batería", "Battery"),
+                            value = "${batterySnap.levelPct}% · ${String.format("%.0f°C", batterySnap.tempCelsius)}",
+                            icon = Icons.Filled.BatteryChargingFull,
+                            accent = CategoryAccents.Battery,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricBadgeTile(
+                            label = tr("Refresco", "Refresh"),
+                            value = "$activeHz Hz",
+                            icon = Icons.Filled.Speed,
+                            accent = CategoryAccents.Connectivity,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MetricBadgeTile(
+                            label = tr("Ancho DPI", "DPI Width"),
+                            value = "${SystemSettingsManager.getCurrentSmallestWidthDp(context)} dp",
+                            icon = Icons.Filled.AspectRatio,
+                            accent = CategoryAccents.SystemUi,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Quick Controls Grid
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -121,25 +250,22 @@ fun HomeDashboardScreen() {
                     Text(
                         text = tr("Controles rápidos", "Quick Controls"),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = caffeineActive,
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        QuickDashboardTile(
+                            label = if (caffeineActive) tr("Cafeína ON", "Caffeine ON") else tr("Cafeína", "Caffeine"),
+                            icon = Icons.Filled.Coffee,
+                            accent = CategoryAccents.Automation,
+                            active = caffeineActive,
                             onClick = { caffeineActive = CaffeineManager.toggle(context) },
-                            label = {
-                                Text(
-                                    if (caffeineActive) tr("Cafeína ACTIVA", "Caffeine ON")
-                                    else tr("Cafeína", "Caffeine")
-                                )
-                            },
-                            leadingIcon = { Icon(Icons.Filled.Coffee, null, Modifier.size(16.dp)) }
+                            modifier = Modifier.weight(1f)
                         )
-                        FilterChip(
-                            selected = aodEnabled,
+                        QuickDashboardTile(
+                            label = "AOD",
+                            icon = Icons.Filled.Brightness6,
+                            accent = CategoryAccents.SystemUi,
+                            active = aodEnabled,
                             onClick = {
                                 val next = !aodEnabled
                                 scope.launch {
@@ -147,22 +273,41 @@ fun HomeDashboardScreen() {
                                     if (ok) aodEnabled = next
                                     Toast.makeText(
                                         context,
-                                        if (ok) AppLocaleManager.tr(
-                                            context,
-                                            "AOD ${if (next) "activado" else "desactivado"}",
-                                            "AOD ${if (next) "enabled" else "disabled"}"
-                                        ) else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        if (ok) AppLocaleManager.tr(context, "AOD ${if (next) "activado" else "desactivado"}", "AOD ${if (next) "enabled" else "disabled"}")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
                             },
-                            label = { Text("AOD") },
-                            leadingIcon = { Icon(Icons.Filled.Brightness6, null, Modifier.size(16.dp)) }
+                            modifier = Modifier.weight(1f)
                         )
-                        AssistChip(
+                        QuickDashboardTile(
+                            label = tr("Modo Juego", "Game Mode"),
+                            icon = Icons.Filled.SportsEsports,
+                            accent = CategoryAccents.Performance,
+                            active = gameModeActive,
+                            onClick = {
+                                val next = !gameModeActive
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        if (next) GameModeController.enable(context) else GameModeController.disable(context)
+                                    }
+                                    gameModeActive = GameModeController.isActive(context)
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        QuickDashboardTile(
+                            label = tr("Liberar RAM", "Boost RAM"),
+                            icon = Icons.Filled.Bolt,
+                            accent = CategoryAccents.Device,
+                            active = false,
                             onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { MemoryBooster.boost() }
+                                    metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
                                     Toast.makeText(
                                         context,
                                         if (ok) AppLocaleManager.tr(context, "RAM liberada y cachés limpiadas", "RAM boosted & caches trimmed")
@@ -171,10 +316,13 @@ fun HomeDashboardScreen() {
                                     ).show()
                                 }
                             },
-                            label = { Text(tr("Liberar RAM", "Boost RAM")) },
-                            leadingIcon = { Icon(Icons.Filled.Bolt, null, Modifier.size(16.dp)) }
+                            modifier = Modifier.weight(1f)
                         )
-                        AssistChip(
+                        QuickDashboardTile(
+                            label = "SystemUI",
+                            icon = Icons.Filled.RestartAlt,
+                            accent = CategoryAccents.QuickTweaks,
+                            active = false,
                             onClick = {
                                 scope.launch {
                                     val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.restartSystemUi() }
@@ -186,17 +334,37 @@ fun HomeDashboardScreen() {
                                     ).show()
                                 }
                             },
-                            label = { Text(tr("Reiniciar SystemUI", "Restart SystemUI")) },
-                            leadingIcon = { Icon(Icons.Filled.RestartAlt, null, Modifier.size(16.dp)) }
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickDashboardTile(
+                            label = tr("Reset Rotac.", "Reset Rot."),
+                            icon = Icons.Filled.ScreenRotation,
+                            accent = CategoryAccents.Connectivity,
+                            active = false,
+                            onClick = {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { RotationManager.resetRotation(context) }
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) AppLocaleManager.tr(context, "Rotación restablecida", "Rotation reset")
+                                        else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
         }
 
-        // Animation Scales Card
+        // Animation Scales Card with Interactive Speed Tester
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -206,13 +374,50 @@ fun HomeDashboardScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = tr("Escalas de animación", "Animation Scales"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                        SectionHeader(
+                            title = tr("Escalas de animación", "Animation Scales"),
+                            icon = Icons.Filled.Animation,
+                            accent = CategoryAccents.Apps,
+                            modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { applyScales(1f, 1f, 1f) }) {
-                            Text(tr("Restablecer 1.0x", "Reset 1.0x"))
+                            Text(tr("1.0x", "Reset 1.0x"))
+                        }
+                    }
+
+                    // Live Interactive Preview Track
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(28.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = (120f * previewOffset).dp)
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = { previewToggled = !previewToggled }) {
+                                Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
+                                Text(tr("Probar", "Preview"))
+                            }
                         }
                     }
 
@@ -286,7 +491,10 @@ fun HomeDashboardScreen() {
 
         // Display Density & Smallest Width Card
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -297,27 +505,22 @@ fun HomeDashboardScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = tr("Ancho de pantalla (DPI)", "Display Width (DPI)"),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = tr(
-                                    "Actual: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi",
-                                    "Current: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi"
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        SectionHeader(
+                            title = tr("Ancho de pantalla (DPI)", "Display Width (DPI)"),
+                            subtitle = tr(
+                                "Actual: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi",
+                                "Current: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi"
+                            ),
+                            icon = Icons.Filled.AspectRatio,
+                            accent = CategoryAccents.SystemUi,
+                            modifier = Modifier.weight(1f)
+                        )
                         TextButton(onClick = {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) { SystemSettingsManager.resetDensity() }
                                 Toast.makeText(
                                     context,
-                                    if (ok) AppLocaleManager.tr(context, "Densidad de pantalla restablecida", "Display density reset")
+                                    if (ok) AppLocaleManager.tr(context, "Densidad restablecida", "Display density reset")
                                     else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
                                     Toast.LENGTH_SHORT
                                 ).show()
@@ -325,7 +528,7 @@ fun HomeDashboardScreen() {
                         }) {
                             Icon(Icons.Filled.Refresh, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("Restablecer", "Reset"))
+                            Text(tr("Reset", "Reset"))
                         }
                     }
 
@@ -472,6 +675,42 @@ fun HomeDashboardScreen() {
             },
             dismissButton = { TextButton(onClick = { showSaveWidthDialog = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
+    }
+}
+
+@Composable
+private fun QuickDashboardTile(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(
+            containerColor = if (active) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ToolIconBadge(icon = icon, accent = accent, size = 34.dp, iconSize = 18.dp)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

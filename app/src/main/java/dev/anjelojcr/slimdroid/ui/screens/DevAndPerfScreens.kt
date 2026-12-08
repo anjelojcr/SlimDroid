@@ -58,6 +58,7 @@ import dev.anjelojcr.slimdroid.tools.MemoryBooster
 import dev.anjelojcr.slimdroid.tools.RefreshRateManager
 import dev.anjelojcr.slimdroid.tools.RunningProc
 import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
+import dev.anjelojcr.slimdroid.ui.components.AppIconView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -262,8 +263,9 @@ fun CompileBoosterScreen() {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    AppIconView(packageName = app.packageName, contentDescription = app.label)
                     Column(Modifier.weight(1f)) {
                         Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

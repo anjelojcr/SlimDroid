@@ -5,6 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -19,13 +21,16 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import dev.anjelojcr.slimdroid.R
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.tools.AutoForceStopManager
 import dev.anjelojcr.slimdroid.tools.BatteryAlertPrefs
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
+import dev.anjelojcr.slimdroid.tools.LiveActivityManager
 import dev.anjelojcr.slimdroid.tools.PerAppWidthManager
 import dev.anjelojcr.slimdroid.tools.PermissionsManager
 import dev.anjelojcr.slimdroid.tools.RefreshRateManager
@@ -258,6 +263,106 @@ class BatteryAlertService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(receiver) }
+        isRunning = false
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile
+        var isRunning: Boolean = false
+    }
+}
+
+class LiveActivityService : Service() {
+    private var windowManager: WindowManager? = null
+    private var overlayView: TextView? = null
+    private var lastComponent: String = ""
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    private var running = false
+    private var worker: Thread? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForeground(
+            204,
+            buildServiceNotification(
+                this,
+                AppLocaleManager.tr(this, "SlimDroid Actualizaciones en vivo", "SlimDroid Live Activity"),
+                AppLocaleManager.tr(this, "Mostrando actividad activa en primer plano", "Tracking foreground package & activity")
+            )
+        )
+        isRunning = true
+
+        if (overlayView == null && Settings.canDrawOverlays(this)) {
+            val tv = TextView(this).apply {
+                setTextColor(Color.WHITE)
+                setBackgroundColor(0xD90F172A.toInt())
+                setPadding(20, 10, 20, 10)
+                textSize = 11f
+                text = "Live Activity…"
+                setOnClickListener {
+                    if (lastComponent.isNotBlank()) {
+                        val cm = getSystemService(ClipboardManager::class.java)
+                        cm?.setPrimaryClip(ClipData.newPlainText("Activity", lastComponent))
+                        Toast.makeText(
+                            this@LiveActivityService,
+                            AppLocaleManager.tr(this@LiveActivityService, "Copiado: $lastComponent", "Copied: $lastComponent"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = 72
+            }
+            windowManager = getSystemService(WindowManager::class.java)
+            runCatching { windowManager?.addView(tv, params) }
+            overlayView = tv
+        }
+
+        if (!running) {
+            running = true
+            worker = Thread {
+                while (running) {
+                    val snap = LiveActivityManager.queryCurrentActivity()
+                    if (snap != null) {
+                        lastComponent = snap.componentString
+                        val shortCls = snap.className.substringAfterLast('.')
+                        mainHandler.post {
+                            overlayView?.text = "${snap.packageName}\n$shortCls"
+                        }
+                    }
+                    try {
+                        Thread.sleep(1200L)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running = false
+        worker?.interrupt()
+        overlayView?.let { runCatching { windowManager?.removeView(it) } }
+        overlayView = null
         isRunning = false
         super.onDestroy()
     }

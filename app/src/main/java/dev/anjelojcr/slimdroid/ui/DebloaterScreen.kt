@@ -154,7 +154,7 @@ fun DebloaterScreen(
     val selectedAppObjects by remember {
         derivedStateOf {
             if (selectedPackages.isEmpty()) emptyList()
-            else apps.filter { it.packageName in selectedPackages && it.state == DebloatState.ACTIVE && !it.isProtected }
+            else apps.filter { it.packageName in selectedPackages && it.state != DebloatState.REMOVED && !it.isProtected }
         }
     }
 
@@ -173,10 +173,10 @@ fun DebloaterScreen(
         val changed = withContext(Dispatchers.IO) { DebloatManager.changedPackageCount(context) }
         apps = loaded
         changedCount = changed
-        val validActive = loaded.filter { it.state == DebloatState.ACTIVE && !it.isProtected }
+        val validSelectable = loaded.filter { it.state != DebloatState.REMOVED && !it.isProtected }
             .map { it.packageName }
             .toSet()
-        selectedPackages = selectedPackages.intersect(validActive)
+        selectedPackages = selectedPackages.intersect(validSelectable)
         detailApp?.let { current ->
             detailApp = loaded.find { it.packageName == current.packageName }
         }
@@ -349,18 +349,22 @@ fun DebloaterScreen(
         },
         bottomBar = {
             if (selectedAppObjects.isNotEmpty()) {
+                val activeSelected = selectedAppObjects.filter { it.state == DebloatState.ACTIVE }
                 DebloatSelectionBar(
                     count = selectedAppObjects.size,
+                    canDisable = activeSelected.isNotEmpty(),
                     enabled = !isBusy,
                     onClear = { selectedPackages = emptySet() },
                     onAdb = {
                         adbDialogTarget = selectedAppObjects.map { it.packageName } to AdbCommandMode.REMOVE
                     },
                     onDisable = {
-                        pendingConfirm = DebloatConfirmation(
-                            apps = selectedAppObjects,
-                            disableOnly = true
-                        )
+                        if (activeSelected.isNotEmpty()) {
+                            pendingConfirm = DebloatConfirmation(
+                                apps = activeSelected,
+                                disableOnly = true
+                            )
+                        }
                     },
                     onRemove = {
                         pendingConfirm = DebloatConfirmation(
@@ -543,7 +547,7 @@ fun DebloaterScreen(
             onRestore = { restoreSingle(app) },
             onExportApk = { exportApk(app) },
             onCopyAdb = {
-                val mode = if (app.state == DebloatState.ACTIVE) {
+                val mode = if (app.state != DebloatState.REMOVED) {
                     AdbCommandMode.REMOVE
                 } else {
                     AdbCommandMode.RESTORE
@@ -957,6 +961,7 @@ private fun <T> DebloatMenuChip(
 @Composable
 private fun DebloatSelectionBar(
     count: Int,
+    canDisable: Boolean,
     enabled: Boolean,
     onClear: () -> Unit,
     onAdb: () -> Unit,
@@ -1004,7 +1009,7 @@ private fun DebloatSelectionBar(
                     Text("ADB")
                 }
                 OutlinedButton(
-                    enabled = enabled,
+                    enabled = enabled && canDisable,
                     onClick = onDisable,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1111,13 +1116,39 @@ private fun DebloatRow(
             }
 
             when {
-                app.state != DebloatState.ACTIVE -> {
+                app.state == DebloatState.REMOVED -> {
                     IconButton(onClick = onRestoreClick) {
                         Icon(
                             imageVector = Icons.Filled.Restore,
                             contentDescription = stringResource(R.string.action_restore),
                             tint = MaterialTheme.colorScheme.primary
                         )
+                    }
+                }
+                app.state == DebloatState.DISABLED -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onRestoreClick) {
+                            Icon(
+                                imageVector = Icons.Filled.Restore,
+                                contentDescription = stringResource(R.string.action_restore),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (!app.isProtected) {
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = onSelectedChange
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = stringResource(R.string.badge_protected),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(end = 10.dp)
+                                    .size(20.dp)
+                            )
+                        }
                     }
                 }
                 app.isProtected -> {
@@ -1336,21 +1367,38 @@ private fun DebloatDetailDialog(
             }
         },
         confirmButton = {
-            if (app.state == DebloatState.ACTIVE) {
-                if (!app.isProtected) {
-                    Button(
-                        onClick = onRemove,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    ) {
-                        Text(stringResource(R.string.action_remove))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (app.state == DebloatState.DISABLED) {
+                    OutlinedButton(onClick = onRestore) {
+                        Text(stringResource(R.string.action_restore))
                     }
-                }
-            } else {
-                Button(onClick = onRestore) {
-                    Text(stringResource(R.string.action_restore))
+                    if (!app.isProtected) {
+                        Button(
+                            onClick = onRemove,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            )
+                        ) {
+                            Text(stringResource(R.string.action_remove))
+                        }
+                    }
+                } else if (app.state == DebloatState.ACTIVE) {
+                    if (!app.isProtected) {
+                        Button(
+                            onClick = onRemove,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            )
+                        ) {
+                            Text(stringResource(R.string.action_remove))
+                        }
+                    }
+                } else {
+                    Button(onClick = onRestore) {
+                        Text(stringResource(R.string.action_restore))
+                    }
                 }
             }
         },
