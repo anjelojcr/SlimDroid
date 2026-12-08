@@ -1,0 +1,86 @@
+package dev.anjelojcr.slimdroid.shell
+
+import android.content.Context
+import dev.anjelojcr.slimdroid.data.BackendStatus
+import dev.anjelojcr.slimdroid.data.ExecutionBackend
+
+object CommandExecutor {
+    private const val PREFS_NAME = "slimdroid_prefs"
+    private const val KEY_BACKEND = "execution_backend"
+
+    @Volatile
+    private var preferredBackend: ExecutionBackend = ExecutionBackend.AUTO
+
+    fun init(context: Context) {
+        ShizukuEngine.init()
+        val saved = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BACKEND, ExecutionBackend.AUTO.name)
+        preferredBackend = runCatching { ExecutionBackend.valueOf(saved ?: "") }
+            .getOrDefault(ExecutionBackend.AUTO)
+    }
+
+    fun getBackend(): ExecutionBackend = preferredBackend
+
+    fun setBackend(context: Context, backend: ExecutionBackend) {
+        preferredBackend = backend
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BACKEND, backend.name)
+            .apply()
+    }
+
+    fun resolveStatus(checkRoot: Boolean = false): BackendStatus {
+        val shizukuGranted = ShizukuEngine.isPermissionGranted()
+        val rootGranted = if (checkRoot) RootEngine.isAvailable(forceRecheck = false) else RootEngine.cachedStatus()
+
+        return when (preferredBackend) {
+            ExecutionBackend.SHIZUKU -> when {
+                shizukuGranted && ShizukuEngine.isRunningAsRoot() -> BackendStatus.SHIZUKU_ROOT
+                shizukuGranted -> BackendStatus.SHIZUKU_ADB
+                else -> BackendStatus.ADB_ONLY
+            }
+            ExecutionBackend.ROOT -> when {
+                rootGranted -> BackendStatus.DIRECT_ROOT
+                else -> BackendStatus.ADB_ONLY
+            }
+            ExecutionBackend.AUTO -> when {
+                shizukuGranted && ShizukuEngine.isRunningAsRoot() -> BackendStatus.SHIZUKU_ROOT
+                shizukuGranted -> BackendStatus.SHIZUKU_ADB
+                rootGranted -> BackendStatus.DIRECT_ROOT
+                else -> BackendStatus.ADB_ONLY
+            }
+        }
+    }
+
+    fun hasPrivilegedAccess(probeRoot: Boolean = true): Boolean {
+        return when (preferredBackend) {
+            ExecutionBackend.SHIZUKU -> ShizukuEngine.hasPermission()
+            ExecutionBackend.ROOT -> RootEngine.isAvailable(forceRecheck = false)
+            ExecutionBackend.AUTO -> {
+                if (ShizukuEngine.hasPermission()) {
+                    true
+                } else {
+                    probeRoot && RootEngine.isAvailable(forceRecheck = false)
+                }
+            }
+        }
+    }
+
+    fun execute(command: Array<String>): ShellResult {
+        return when (preferredBackend) {
+            ExecutionBackend.SHIZUKU -> ShizukuEngine.execute(command)
+            ExecutionBackend.ROOT -> RootEngine.execute(command)
+            ExecutionBackend.AUTO -> {
+                if (ShizukuEngine.hasPermission()) {
+                    ShizukuEngine.execute(command)
+                } else if (RootEngine.isAvailable(forceRecheck = false)) {
+                    RootEngine.execute(command)
+                } else {
+                    ShellResult(-1, "Neither Shizuku nor Root access is available")
+                }
+            }
+        }
+    }
+}

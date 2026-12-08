@@ -1,0 +1,71 @@
+package dev.anjelojcr.slimdroid
+
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import dev.anjelojcr.slimdroid.shell.CommandExecutor
+import dev.anjelojcr.slimdroid.shell.ShizukuEngine
+import dev.anjelojcr.slimdroid.ui.DebloaterScreen
+import dev.anjelojcr.slimdroid.ui.theme.SlimDroidTheme
+import rikka.shizuku.Shizuku
+
+class MainActivity : ComponentActivity() {
+
+    private var shizukuSignal by mutableIntStateOf(0)
+
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        shizukuSignal++
+    }
+
+    private val binderDeadListener = Shizuku.OnBinderDeadListener {
+        shizukuSignal++
+    }
+
+    private val permissionResultListener =
+        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == ShizukuEngine.REQUEST_CODE) {
+                shizukuSignal++
+                if (grantResult != PackageManager.PERMISSION_GRANTED) {
+                    Toast.makeText(this, R.string.toast_shizuku_denied, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        CommandExecutor.init(this)
+
+        runCatching {
+            Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+            Shizuku.addBinderDeadListener(binderDeadListener)
+            Shizuku.addRequestPermissionResultListener(permissionResultListener)
+        }
+
+        setContent {
+            SlimDroidTheme {
+                DebloaterScreen(shizukuSignal = shizukuSignal)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        shizukuSignal++
+    }
+
+    override fun onDestroy() {
+        runCatching {
+            Shizuku.removeBinderReceivedListener(binderReceivedListener)
+            Shizuku.removeBinderDeadListener(binderDeadListener)
+            Shizuku.removeRequestPermissionResultListener(permissionResultListener)
+        }
+        super.onDestroy()
+    }
+}
