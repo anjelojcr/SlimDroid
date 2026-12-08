@@ -14,6 +14,7 @@ object DebloatFilterEngine {
         val trimmedQuery = query.trim()
         return apps.asSequence()
             .filter { filters.risk == null || it.risk == filters.risk }
+            .filter { filters.group == null || it.group == filters.group }
             .filter { matchesState(it, filters) }
             .filter { filters.showSystem || !it.isSystemApp }
             .filter { !(filters.hideProtected && it.isProtected) }

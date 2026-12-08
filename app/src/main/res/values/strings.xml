@@ -62,6 +62,8 @@
     <string name="search_hint">Search app name or package…</string>
     <string name="filter_risk">Risk</string>
     <string name="filter_state">State</string>
+    <string name="filter_group">Group</string>
+    <string name="action_select_visible">Select all</string>
     <string name="filter_all">All</string>
     <string name="filter_system_apps">System apps</string>
     <string name="filter_hide_protected">Hide protected</string>

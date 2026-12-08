@@ -62,6 +62,8 @@
     <string name="search_hint">Buscar nombre de app o paquete…</string>
     <string name="filter_risk">Riesgo</string>
     <string name="filter_state">Estado</string>
+    <string name="filter_group">Grupo</string>
+    <string name="action_select_visible">Selec. todo</string>
     <string name="filter_all">Todos</string>
     <string name="filter_system_apps">Sistema</string>
     <string name="filter_hide_protected">Ocultar protegidas</string>

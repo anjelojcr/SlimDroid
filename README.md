@@ -9,7 +9,7 @@ Completa **Caja de Herramientas del Sistema Android** (45+ utilidades) con dise�
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`SlimDroid-v3.1.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`SlimDroid-v3.1.1-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Si ya tienes `v2.0.1`+ instalada, puedes actualizar directo desde el botón de actualizar dentro de la app).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
@@ -20,8 +20,7 @@ Completa **Caja de Herramientas del Sistema Android** (45+ utilidades) con dise�
 - **Mantenimiento**: **Limpieza rápida** en 1 toque, interruptor **Actualizar también la biblioteca multimedia**, **Borrar caché de todas las apps**, **Cerrar apps en segundo plano**, **Lista de exclusiones** directa y **Limpiador de WhatsApp**.
 - **Medidor del sistema**: Superposición flotante arrastrable en tiempo real con **Mostrar superposición** y 8 métricas independientes: **FPS** (`Choreographer`), **Frecuencia de CPU**, **Temperatura de CPU**, **Frecuencia de GPU** (Adreno/Mali), **Uso de RAM**, **Nivel de batería**, **Temperatura de batería** y **Corriente de batería**.
 - **Desarrollador**: Organizado en *Opciones para desarrolladores* (**Depuración USB**, **Depuración inalámbrica**, **Sensores desactivados**), *Apps* (**No mantener actividades**, **Limitar procesos en segundo plano**) y *Entrada y dibujo* (**Mostrar toques**, **Ubicación del puntero**, **Mostrar límites de diseño**, **Perfil de renderización de GPU**, **Forzar diseño RTL**) + extras.
-- **Debloater**: Catálogo **UAD-ng** remoto (`ETag`), protecciones críticas del sistema, **eliminación individual y por lotes incluso de apps ya desactivadas**, restauración individual o masiva, respaldo de APK y exportación de scripts ADB.
-- **Herramientas**: 8 categorías con íconos codificados por color, buscador instantáneo y filtros.
+- **Herramientas**: 8 categorías con íconos codificados por color, buscador instantáneo, filtros y **Debloater UAD-ng a pantalla completa** (con filtros por riesgo, estado y grupo, eliminación individual/por lotes incluso de apps ya desactivadas, restauración, respaldo de APK y scripts ADB).
 - **Batería**: Salud y diagnóstico, alertas de carga baja/máxima, perfiles Doze/Ahorro, lista blanca de Doze y revelador de alarmas.
 - **Shell**: Terminal privilegiado interactivo, Perfiles del sistema + servicio en primer plano, y Centro de notificaciones.
 

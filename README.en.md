@@ -9,7 +9,7 @@ Complete **Android System Toolbox** (45+ tools) featuring a **Material 3 Express
 
 ## Download & Install
 
-1. Download the signed **`SlimDroid-v3.1.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`SlimDroid-v3.1.1-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(If you already have `v2.0.1`+ installed, update directly inside SlimDroid using the built-in updater).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
@@ -20,8 +20,7 @@ Complete **Android System Toolbox** (45+ tools) featuring a **Material 3 Express
 - **Maintenance**: 1-tap **Quick Clean**, **Also refresh media library** toggle, **Clear cache of all apps**, **Close background apps**, direct **Exclusions list**, and **WhatsApp Cleaner**.
 - **System Meter**: Draggable live floating overlay with **Show overlay** and 8 individual metrics: real **FPS** (`Choreographer`), **CPU Frequency**, **CPU Temperature**, **GPU Frequency** (Adreno/Mali), **RAM Usage**, **Battery Level**, **Battery Temperature**, and **Battery Current**.
 - **Developer**: Grouped into *Developer Options* (**USB Debugging**, **Wireless Debugging**, **Sensors Off**), *Apps* (**Don't keep activities**, **Background process limit**), and *Input & Drawing* (**Show taps**, **Pointer location**, **Show layout bounds**, **Profile GPU rendering**, **Force RTL layout**) + extras.
-- **Debloater**: Remote **UAD-ng** catalog (`ETag`), safety guardrails, **single & batch removal of both active and already-disabled apps**, single/bulk restore, APK backup, and ADB script export.
-- **Tools**: 8 color-coded categories with real icons, instant search, and category chips.
+- **Tools**: 8 color-coded categories with real icons, instant search, category chips, and the **full-screen UAD-ng Debloater** (risk/state/group filters, single & batch removal of active and disabled apps, restore, APK backup & ADB scripts).
 - **Battery**: Battery diagnostics & charge threshold alerts, Doze/Saver presets & 10 power policies, Doze Whitelist, and Alarm Revealer.
 - **Shell**: Interactive privileged Shell Terminal, System Profiles + Foreground Auto-Actions, and Notification Hub.
 

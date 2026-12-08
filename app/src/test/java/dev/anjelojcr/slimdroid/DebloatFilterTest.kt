@@ -19,6 +19,7 @@ class DebloatFilterTest {
         isSystem: Boolean = true,
         state: DebloatState = DebloatState.ACTIVE,
         risk: DebloatRisk? = DebloatRisk.RECOMMENDED,
+        group: DebloatGroup? = DebloatGroup.OEM,
         isProtected: Boolean = false,
         isChanged: Boolean = false
     ) = DebloatAppInfo(
@@ -28,7 +29,7 @@ class DebloatFilterTest {
         isSystemApp = isSystem,
         state = state,
         risk = risk,
-        group = DebloatGroup.OEM,
+        group = group,
         isProtected = isProtected,
         isRestorable = isSystem,
         isChangedByApp = isChanged,
@@ -83,5 +84,18 @@ class DebloatFilterTest {
 
         val byRisk = DebloatFilterEngine.filterApps(list, "", DebloatFilters(risk = DebloatRisk.RECOMMENDED))
         assertTrue(byRisk.size == 1 && byRisk.first().packageName == "com.oem.bloat")
+    }
+
+    @Test
+    fun filtersByGroup() {
+        val list = listOf(
+            app("com.google.android.apps.docs", group = DebloatGroup.GOOGLE),
+            app("com.oem.store", group = DebloatGroup.OEM),
+            app("com.carrier.app", group = DebloatGroup.CARRIER)
+        )
+
+        val googleOnly = DebloatFilterEngine.filterApps(list, "", DebloatFilters(group = DebloatGroup.GOOGLE))
+        assertEquals(listOf("com.google.android.apps.docs"), googleOnly.map { it.packageName })
+        assertFalse(DebloatFilters(group = DebloatGroup.GOOGLE).isDefault)
     }
 }

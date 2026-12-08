@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -25,7 +28,6 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
@@ -56,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -129,7 +132,6 @@ enum class MainTab(val labelEs: String, val labelEn: String, val icon: ImageVect
     MAINTENANCE("Mantenimiento", "Maintenance", Icons.Filled.AutoFixHigh),
     SYSTEM_METER("Medidor", "Meter", Icons.Filled.Speed),
     DEVELOPER("Desarrollador", "Developer", Icons.Filled.Code),
-    DEBLOATER("Debloater", "Debloater", Icons.Filled.DeleteSweep),
     TOOLS("Herramientas", "Tools", Icons.Filled.Build),
     BATTERY("Batería", "Battery", Icons.Filled.BatteryChargingFull),
     SHELL("Shell", "Shell", Icons.Filled.Terminal);
@@ -277,10 +279,23 @@ fun SlimDroidRoot(
             }
         }
     ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val edgeToEdgeBottom = activeTool == ToolRoute.DEBLOATER
+        val contentPadding = if (edgeToEdgeBottom) {
+            PaddingValues(
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                top = innerPadding.calculateTopPadding(),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = 0.dp
+            )
+        } else {
+            innerPadding
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding)
         ) {
             val tool = activeTool
             if (tool != null) {
@@ -362,11 +377,9 @@ fun SlimDroidRoot(
                     )
                     MainTab.SYSTEM_METER -> OptimizerScreen()
                     MainTab.DEVELOPER -> DeveloperScreen()
-                    MainTab.DEBLOATER -> DebloaterScreen(shizukuSignal = shizukuSignal, embedded = true)
                     MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected ->
                         openExclusionsTab = false
                         when (selected) {
-                            ToolRoute.DEBLOATER -> currentTab = MainTab.DEBLOATER
                             ToolRoute.DEVELOPER -> currentTab = MainTab.DEVELOPER
                             ToolRoute.OPTIMIZER -> currentTab = MainTab.SYSTEM_METER
                             else -> activeTool = selected

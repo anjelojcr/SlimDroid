@@ -15,10 +15,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
@@ -59,7 +64,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +81,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -307,227 +312,281 @@ fun DebloaterScreen(
         syncRemoteList(showToast = false)
     }
 
-    Scaffold(
-        topBar = {
-            if (!embedded) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            StatusPill(
-                                label = backendStatusLabel(backendStatus),
-                                tone = backendStatusTone(backendStatus),
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .clickable { showSetupDialog = true }
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            enabled = !isLoading && !isBusy,
-                            onClick = { scope.launch { reloadAll(probeRoot = true) } }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = stringResource(R.string.action_refresh)
-                            )
-                        }
-                        IconButton(onClick = { showSetupDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Filled.Security,
-                                contentDescription = stringResource(R.string.action_setup)
-                            )
-                        }
-                    }
-                )
-            }
-        },
-        bottomBar = {
-            if (selectedAppObjects.isNotEmpty()) {
-                val activeSelected = selectedAppObjects.filter { it.state == DebloatState.ACTIVE }
-                DebloatSelectionBar(
-                    count = selectedAppObjects.size,
-                    canDisable = activeSelected.isNotEmpty(),
-                    enabled = !isBusy,
-                    onClear = { selectedPackages = emptySet() },
-                    onAdb = {
-                        adbDialogTarget = selectedAppObjects.map { it.packageName } to AdbCommandMode.REMOVE
-                    },
-                    onDisable = {
-                        if (activeSelected.isNotEmpty()) {
-                            pendingConfirm = DebloatConfirmation(
-                                apps = activeSelected,
-                                disableOnly = true
-                            )
-                        }
-                    },
-                    onRemove = {
-                        pendingConfirm = DebloatConfirmation(
-                            apps = selectedAppObjects,
-                            disableOnly = false
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val selectableVisiblePackages = remember(filteredApps) {
+        filteredApps.filter { it.state != DebloatState.REMOVED && !it.isProtected }
+            .map { it.packageName }
+            .toSet()
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (!embedded) {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        StatusPill(
+                            label = backendStatusLabel(backendStatus),
+                            tone = backendStatusTone(backendStatus),
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .clickable { showSetupDialog = true }
                         )
                     }
-                )
-            }
+                },
+                actions = {
+                    IconButton(
+                        enabled = !isLoading && !isBusy,
+                        onClick = { scope.launch { reloadAll(probeRoot = true) } }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh)
+                        )
+                    }
+                    IconButton(onClick = { showSetupDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.Security,
+                            contentDescription = stringResource(R.string.action_setup)
+                        )
+                    }
+                }
+            )
         }
-    ) { innerPadding ->
-        Column(
+
+        if (isBusy) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        LazyColumn(
+            state = listState,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = if (selectedAppObjects.isNotEmpty()) 12.dp else 16.dp + navBarBottom
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (isBusy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (!hasPrivilege) {
+                item(key = "setup_banner") {
+                    PrivilegeBannerCard(onConfigure = { showSetupDialog = true })
+                }
             }
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (!hasPrivilege) {
-                    item(key = "setup_banner") {
-                        PrivilegeBannerCard(onConfigure = { showSetupDialog = true })
-                    }
-                }
-
-                if (changedCount > 0) {
-                    item(key = "summary_card") {
-                        DebloatSummaryCard(
-                            changedCount = changedCount,
-                            enabled = !isBusy,
-                            onRestoreAll = { showRestoreAllConfirm = true }
-                        )
-                    }
-                }
-
-                if (!listCardDismissed || listCount == 0 || listFailed) {
-                    item(key = "uad_list_card") {
-                        DebloatListCard(
-                            entryCount = listCount,
-                            updatedAtMs = listUpdatedAt,
-                            isSyncing = isSyncingList,
-                            failed = listFailed,
-                            onSync = { syncRemoteList(showToast = true) },
-                            onClear = {
-                                DebloatRemoteList.clear(context)
-                                listCount = 0
-                                listUpdatedAt = 0L
-                                listFailed = false
-                                listCardDismissed = false
-                                Toast.makeText(context, R.string.toast_list_cleared, Toast.LENGTH_SHORT).show()
-                                scope.launch { reloadAll(probeRoot = false) }
-                            },
-                            onDismiss = { listCardDismissed = true }
-                        )
-                    }
-                }
-
-                item(key = "search_field") {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.search_hint)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.Search, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = stringResource(R.string.action_clear)
-                                    )
-                                }
-                            }
-                        }
+            if (changedCount > 0) {
+                item(key = "summary_card") {
+                    DebloatSummaryCard(
+                        changedCount = changedCount,
+                        enabled = !isBusy,
+                        onRestoreAll = { showRestoreAllConfirm = true }
                     )
                 }
+            }
 
-                item(key = "filter_rows") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DebloatFilterRows(
-                            filters = filters,
-                            onFiltersChange = { filters = it }
-                        )
-                        Text(
-                            text = stringResource(R.string.apps_count_format, filteredApps.size, apps.size),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+            if (!listCardDismissed || listCount == 0 || listFailed) {
+                item(key = "uad_list_card") {
+                    DebloatListCard(
+                        entryCount = listCount,
+                        updatedAtMs = listUpdatedAt,
+                        isSyncing = isSyncingList,
+                        failed = listFailed,
+                        onSync = { syncRemoteList(showToast = true) },
+                        onClear = {
+                            DebloatRemoteList.clear(context)
+                            listCount = 0
+                            listUpdatedAt = 0L
+                            listFailed = false
+                            listCardDismissed = false
+                            Toast.makeText(context, R.string.toast_list_cleared, Toast.LENGTH_SHORT).show()
+                            scope.launch { reloadAll(probeRoot = false) }
+                        },
+                        onDismiss = { listCardDismissed = true }
+                    )
                 }
+            }
 
-                if (isLoading && apps.isEmpty()) {
-                    item(key = "loading_indicator") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                CircularProgressIndicator()
-                                Text(
-                                    text = stringResource(R.string.loading_apps),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            item(key = "search_field") {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    placeholder = { Text(stringResource(R.string.search_hint)) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Search, contentDescription = null)
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.action_clear)
                                 )
                             }
                         }
                     }
-                } else if (filteredApps.isEmpty()) {
-                    item(key = "empty_state") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center
+                )
+            }
+
+            item(key = "filter_rows") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DebloatFilterRows(
+                        filters = filters,
+                        onFiltersChange = { filters = it }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.apps_count_format, filteredApps.size, apps.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (selectableVisiblePackages.isNotEmpty()) {
+                                val allVisibleSelected = selectableVisiblePackages.all { it in selectedPackages }
+                                TextButton(
+                                    enabled = !isBusy,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    onClick = {
+                                        selectedPackages = if (allVisibleSelected) {
+                                            selectedPackages - selectableVisiblePackages
+                                        } else {
+                                            selectedPackages + selectableVisiblePackages
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (allVisibleSelected) {
+                                            stringResource(R.string.action_clear)
+                                        } else {
+                                            stringResource(R.string.action_select_visible)
+                                        },
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                            IconButton(
+                                enabled = !isLoading && !isBusy,
+                                onClick = { scope.launch { reloadAll(probeRoot = true) } },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = stringResource(R.string.action_refresh),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isLoading && apps.isEmpty()) {
+                item(key = "loading_indicator") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            CircularProgressIndicator()
                             Text(
-                                text = if (apps.isEmpty()) {
-                                    stringResource(R.string.empty_no_apps)
-                                } else {
-                                    stringResource(R.string.empty_no_matches)
-                                },
+                                text = stringResource(R.string.loading_apps),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                } else {
-                    items(
-                        items = filteredApps,
-                        key = { it.packageName }
-                    ) { app ->
-                        val isSelected = app.packageName in selectedPackages
-                        DebloatRow(
-                            app = app,
-                            selected = isSelected,
-                            onSelectedChange = { checked ->
-                                selectedPackages = if (checked) {
-                                    selectedPackages + app.packageName
-                                } else {
-                                    selectedPackages - app.packageName
-                                }
+                }
+            } else if (filteredApps.isEmpty()) {
+                item(key = "empty_state") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (apps.isEmpty()) {
+                                stringResource(R.string.empty_no_apps)
+                            } else {
+                                stringResource(R.string.empty_no_matches)
                             },
-                            onRestoreClick = { restoreSingle(app) },
-                            onClick = { detailApp = app }
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+            } else {
+                items(
+                    items = filteredApps,
+                    key = { it.packageName }
+                ) { app ->
+                    val isSelected = app.packageName in selectedPackages
+                    DebloatRow(
+                        app = app,
+                        selected = isSelected,
+                        onSelectedChange = { checked ->
+                            selectedPackages = if (checked) {
+                                selectedPackages + app.packageName
+                            } else {
+                                selectedPackages - app.packageName
+                            }
+                        },
+                        onRestoreClick = { restoreSingle(app) },
+                        onClick = { detailApp = app }
+                    )
+                }
             }
+        }
+
+        if (selectedAppObjects.isNotEmpty()) {
+            val activeSelected = selectedAppObjects.filter { it.state == DebloatState.ACTIVE }
+            DebloatSelectionBar(
+                count = selectedAppObjects.size,
+                canDisable = activeSelected.isNotEmpty(),
+                enabled = !isBusy,
+                onClear = { selectedPackages = emptySet() },
+                onAdb = {
+                    adbDialogTarget = selectedAppObjects.map { it.packageName } to AdbCommandMode.REMOVE
+                },
+                onDisable = {
+                    if (activeSelected.isNotEmpty()) {
+                        pendingConfirm = DebloatConfirmation(
+                            apps = activeSelected,
+                            disableOnly = true
+                        )
+                    }
+                },
+                onRemove = {
+                    pendingConfirm = DebloatConfirmation(
+                        apps = selectedAppObjects,
+                        disableOnly = false
+                    )
+                }
+            )
         }
     }
 
@@ -766,7 +825,7 @@ private fun DebloatListCard(
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -833,16 +892,18 @@ private fun DebloatListCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     enabled = !isSyncing,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     onClick = onSync
                 ) {
-                    Text(stringResource(R.string.action_update_list))
+                    Text(stringResource(R.string.action_update_list), maxLines = 1, softWrap = false)
                 }
                 if (entryCount > 0) {
                     TextButton(
                         enabled = !isSyncing,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         onClick = onClear
                     ) {
-                        Text(stringResource(R.string.action_clear_list))
+                        Text(stringResource(R.string.action_clear_list), maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -876,22 +937,30 @@ private fun DebloatFilterRows(
             onSelect = { onFiltersChange(filters.copy(state = it)) }
         )
 
+        DebloatMenuChip(
+            title = stringResource(R.string.filter_group),
+            options = DebloatGroup.entries,
+            selected = filters.group,
+            labelRes = ::groupLabelRes,
+            onSelect = { onFiltersChange(filters.copy(group = it)) }
+        )
+
         FilterChip(
             selected = filters.showSystem,
             onClick = { onFiltersChange(filters.copy(showSystem = !filters.showSystem)) },
-            label = { Text(stringResource(R.string.filter_system_apps)) }
+            label = { Text(stringResource(R.string.filter_system_apps), maxLines = 1, softWrap = false) }
         )
 
         FilterChip(
             selected = filters.hideProtected,
             onClick = { onFiltersChange(filters.copy(hideProtected = !filters.hideProtected)) },
-            label = { Text(stringResource(R.string.filter_hide_protected)) }
+            label = { Text(stringResource(R.string.filter_hide_protected), maxLines = 1, softWrap = false) }
         )
 
         FilterChip(
             selected = filters.changedOnly,
             onClick = { onFiltersChange(filters.copy(changedOnly = !filters.changedOnly)) },
-            label = { Text(stringResource(R.string.filter_changed_only)) }
+            label = { Text(stringResource(R.string.filter_changed_only), maxLines = 1, softWrap = false) }
         )
 
         if (!filters.isDefault) {
@@ -921,7 +990,7 @@ private fun <T> DebloatMenuChip(
         FilterChip(
             selected = selected != null,
             onClick = { expanded = true },
-            label = { Text(chipText) },
+            label = { Text(chipText, maxLines = 1, softWrap = false) },
             trailingIcon = {
                 Icon(
                     imageVector = Icons.Filled.ArrowDropDown,
@@ -976,11 +1045,14 @@ private fun DebloatSelectionBar(
 ) {
     Surface(
         tonalElevation = 8.dp,
-        shadowElevation = 8.dp
+        shadowElevation = 8.dp,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1070,9 +1142,9 @@ private fun DebloatRow(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
             } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                MaterialTheme.colorScheme.surfaceContainer
             }
         )
     ) {
@@ -1217,7 +1289,7 @@ private fun DebloatAppIcon(
         Image(
             bitmap = loaded,
             contentDescription = app.label,
-            modifier = modifier
+            modifier = modifier.clip(RoundedCornerShape(10.dp))
         )
     } else {
         Icon(

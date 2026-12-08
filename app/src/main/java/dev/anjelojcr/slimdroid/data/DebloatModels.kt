@@ -57,12 +57,13 @@ data class DebloatAppInfo(
 data class DebloatFilters(
     val risk: DebloatRisk? = null,
     val state: DebloatState? = null,
+    val group: DebloatGroup? = null,
     val showSystem: Boolean = true,
     val hideProtected: Boolean = false,
     val changedOnly: Boolean = false
 ) {
     val isDefault: Boolean
-        get() = risk == null && state == null && showSystem && !hideProtected && !changedOnly
+        get() = risk == null && state == null && group == null && showSystem && !hideProtected && !changedOnly
 }
 
 data class DebloatConfirmation(
