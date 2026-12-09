@@ -2,21 +2,29 @@ package dev.anjelojcr.slimdroid.ui.components
 
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -24,11 +32,12 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +78,7 @@ fun UpdateDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val cs = MaterialTheme.colorScheme
 
     var isDownloading by remember { mutableStateOf(false) }
     var isInstallingSilent by remember { mutableStateOf(false) }
@@ -130,12 +141,25 @@ fun UpdateDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = cs.surfaceContainerHigh,
         icon = {
-            Icon(
-                imageVector = Icons.Filled.SystemUpdate,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
+            val badgeShape = RoundedCornerShape(16.dp)
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(badgeShape)
+                    .background(cs.primary.copy(alpha = 0.16f))
+                    .border(1.dp, cs.primary.copy(alpha = 0.32f), badgeShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SystemUpdate,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         },
         title = {
             Text(
@@ -146,13 +170,34 @@ fun UpdateDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.updater_current_version, BuildConfig.VERSION_NAME),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = cs.surfaceContainer,
+                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.updater_current_version, BuildConfig.VERSION_NAME),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = cs.onSurfaceVariant
+                        )
+                        if (result is UpdateCheckResult.UpdateAvailable) {
+                            StatusPill(
+                                label = "→ ${result.release.tagName}",
+                                tone = StatusTone.ACTIVE
+                            )
+                        }
+                    }
+                }
 
                 when {
                     isChecking -> {
@@ -180,10 +225,9 @@ fun UpdateDialog(
                                 tone = StatusTone.ACTIVE
                             )
                             if (release.apkSizeBytes > 0L) {
-                                Text(
-                                    text = Formatter.formatShortFileSize(context, release.apkSizeBytes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                StatusPill(
+                                    label = Formatter.formatShortFileSize(context, release.apkSizeBytes),
+                                    tone = StatusTone.INFO
                                 )
                             }
                         }
@@ -192,21 +236,24 @@ fun UpdateDialog(
                             Text(
                                 text = stringResource(R.string.updater_changelog_label),
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.primary
                             )
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = MaterialTheme.shapes.small,
+                                color = cs.surfaceContainerLowest,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = release.changelog,
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurface.copy(alpha = 0.9f),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = 180.dp)
+                                        .heightIn(max = 170.dp)
                                         .verticalScroll(rememberScrollState())
-                                        .padding(10.dp)
+                                        .padding(12.dp)
                                 )
                             }
                         }
@@ -215,41 +262,76 @@ fun UpdateDialog(
                             Text(
                                 text = stringResource(R.string.updater_no_apk_asset),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = cs.error
                             )
                         }
 
                         if (isDownloading) {
                             val (done, total) = progressPair
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (total > 0L) {
-                                    val fraction = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                                    LinearProgressIndicator(
-                                        progress = { fraction },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    val pct = (fraction * 100f).toInt()
-                                    Text(
-                                        text = "${stringResource(R.string.updater_downloading)} ${Formatter.formatShortFileSize(context, done)} / ${Formatter.formatShortFileSize(context, total)} ($pct%)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else {
-                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                    Text(
-                                        text = "${stringResource(R.string.updater_downloading)} ${Formatter.formatShortFileSize(context, done)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = cs.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (total > 0L) {
+                                        val fraction = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                        val pct = (fraction * 100f).toInt()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "${Formatter.formatShortFileSize(context, done)} / ${Formatter.formatShortFileSize(context, total)}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = cs.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = "$pct%",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.primary
+                                            )
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { fraction },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                        )
+                                    } else {
+                                        LinearProgressIndicator(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                        )
+                                        Text(
+                                            text = "${stringResource(R.string.updater_downloading)} ${Formatter.formatShortFileSize(context, done)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = cs.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         } else if (isInstallingSilent) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                )
                                 Text(
                                     text = stringResource(R.string.updater_installing_silent),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.primary
                                 )
                             }
                         }
@@ -258,7 +340,7 @@ fun UpdateDialog(
                             Text(
                                 text = err,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = cs.error
                             )
                         }
 
@@ -266,7 +348,11 @@ fun UpdateDialog(
                             Button(
                                 onClick = { downloadAndInstall(release, silent = false) },
                                 enabled = !isBusy,
-                                modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
                             ) {
                                 Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
@@ -276,6 +362,7 @@ fun UpdateDialog(
                                     } else {
                                         stringResource(R.string.updater_btn_download_install)
                                     },
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
@@ -283,13 +370,24 @@ fun UpdateDialog(
                             }
 
                             if (hasPrivilege) {
-                                OutlinedButton(
+                                FilledTonalButton(
                                     onClick = { downloadAndInstall(release, silent = true) },
                                     enabled = !isBusy,
-                                    modifier = Modifier.fillMaxWidth()
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = cs.tertiary.copy(alpha = 0.16f),
+                                        contentColor = cs.tertiary
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
                                 ) {
+                                    Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
                                     Text(
                                         stringResource(R.string.updater_btn_silent_install),
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
@@ -298,35 +396,62 @@ fun UpdateDialog(
                             }
                         }
 
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = { AppUpdater.openReleasePage(context, release.htmlUrl) },
                             enabled = !isBusy,
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = cs.surfaceContainer,
+                                contentColor = cs.primary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.updater_btn_open_github))
+                            Text(
+                                stringResource(R.string.updater_btn_open_github),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
                     result is UpdateCheckResult.UpToDate -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = stringResource(R.string.updater_up_to_date, result.currentVersion),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { AppUpdater.openReleasePage(context) },
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cs.tertiary.copy(alpha = 0.12f),
                             modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    tint = cs.tertiary
+                                )
+                                Text(
+                                    text = stringResource(R.string.updater_up_to_date, result.currentVersion),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = { AppUpdater.openReleasePage(context) },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = cs.surfaceContainer,
+                                contentColor = cs.primary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -335,24 +460,38 @@ fun UpdateDialog(
                     }
 
                     result is UpdateCheckResult.Error -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ErrorOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                            Text(
-                                text = stringResource(R.string.updater_error_prefix, result.message),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { AppUpdater.openReleasePage(context) },
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cs.errorContainer.copy(alpha = 0.4f),
                             modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = cs.error
+                                )
+                                Text(
+                                    text = stringResource(R.string.updater_error_prefix, result.message),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.error
+                                )
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = { AppUpdater.openReleasePage(context) },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = cs.surfaceContainer,
+                                contentColor = cs.primary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -363,7 +502,8 @@ fun UpdateDialog(
                     else -> {
                         Text(
                             text = stringResource(R.string.updater_card_subtitle),
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
                         )
                     }
                 }
@@ -371,7 +511,11 @@ fun UpdateDialog(
         },
         confirmButton = {
             if (!isChecking && result !is UpdateCheckResult.UpdateAvailable) {
-                Button(onClick = onRecheck, enabled = !isBusy) {
+                Button(
+                    onClick = onRecheck,
+                    enabled = !isBusy,
+                    shape = RoundedCornerShape(999.dp)
+                ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.updater_btn_check_again))

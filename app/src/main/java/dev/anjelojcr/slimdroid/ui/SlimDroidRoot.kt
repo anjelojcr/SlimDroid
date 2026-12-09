@@ -366,6 +366,8 @@ fun SlimDroidRoot(
                         onThemeChanged = onThemeChanged,
                         onLanguageChanged = onLanguageChanged,
                         updateResult = updateResult,
+                        isCheckingUpdate = isCheckingUpdate,
+                        backendStatus = backendStatus,
                         onCheckUpdates = { triggerUpdateCheck(openDialog = true) }
                     )
                 }

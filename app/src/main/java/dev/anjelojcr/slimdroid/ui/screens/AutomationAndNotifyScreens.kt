@@ -6,8 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -64,27 +61,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import dev.anjelojcr.slimdroid.BuildConfig
-import dev.anjelojcr.slimdroid.R
-import dev.anjelojcr.slimdroid.core.AppLanguage
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
-import dev.anjelojcr.slimdroid.core.UpdateCheckResult
 import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.data.BackendStatus
 import dev.anjelojcr.slimdroid.service.ForegroundAppWatcherService
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.SetupHelper
-import dev.anjelojcr.slimdroid.tools.BackupManager
 import dev.anjelojcr.slimdroid.tools.BatteryTweaksManager
-import dev.anjelojcr.slimdroid.tools.BootAutoStartPrefs
 import dev.anjelojcr.slimdroid.tools.ButtonActionType
 import dev.anjelojcr.slimdroid.tools.ButtonRemapperStore
 import dev.anjelojcr.slimdroid.tools.NotifyHubStore
@@ -94,7 +84,6 @@ import dev.anjelojcr.slimdroid.tools.ProfileManager
 import dev.anjelojcr.slimdroid.tools.QsTileConfigStore
 import dev.anjelojcr.slimdroid.tools.SystemDarkMode
 import dev.anjelojcr.slimdroid.tools.SystemProfile
-import dev.anjelojcr.slimdroid.tools.SystemResetManager
 import dev.anjelojcr.slimdroid.tools.TerminalHistoryStore
 import dev.anjelojcr.slimdroid.tools.TerminalPreset
 import dev.anjelojcr.slimdroid.tools.TerminalPresetManager
@@ -943,325 +932,5 @@ fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SettingsAndBackupScreen(
-    onOpenSetup: () -> Unit,
-    onThemeChanged: () -> Unit,
-    onLanguageChanged: () -> Unit = {},
-    updateResult: UpdateCheckResult? = null,
-    onCheckUpdates: () -> Unit = {}
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var selectedLanguage by remember { mutableStateOf(AppLocaleManager.getLanguage(context)) }
-    var pureBlack by remember { mutableStateOf(SystemSettingsManager.isPureBlack(context)) }
-    var dynamicColor by remember { mutableStateOf(SystemSettingsManager.isDynamicColor(context)) }
-    var autoStartWatcher by remember { mutableStateOf(BootAutoStartPrefs.isAutoStartWatcher(context)) }
-    var autoStartOverlay by remember { mutableStateOf(BootAutoStartPrefs.isAutoStartOverlay(context)) }
-    var bootProfileId by remember { mutableStateOf(BootAutoStartPrefs.getBootProfileId(context)) }
-    val allProfiles = remember { ProfileManager.getAll(context) }
-    var showResetConfirm by remember { mutableStateOf(false) }
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val json = BackupManager.exportJson(context)
-                        context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                        true
-                    }.getOrDefault(false)
-                }
-                Toast.makeText(
-                    context,
-                    if (ok) AppLocaleManager.tr(context, "Respaldo exportado correctamente", "Backup exported successfully")
-                    else AppLocaleManager.tr(context, "Error al exportar respaldo", "Export failed"),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-    }
-
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val count = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val txt = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                        BackupManager.importJson(context, txt)
-                    }.getOrDefault(0)
-                }
-                Toast.makeText(
-                    context,
-                    AppLocaleManager.tr(context, "Se importaron $count entradas de ajustes", "Imported $count setting entries"),
-                    Toast.LENGTH_SHORT
-                ).show()
-                onThemeChanged()
-            }
-        }
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.updater_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        )
-                        when (updateResult) {
-                            is UpdateCheckResult.UpdateAvailable -> StatusPill(
-                                label = updateResult.release.tagName,
-                                tone = StatusTone.ACTIVE
-                            )
-                            is UpdateCheckResult.UpToDate -> StatusPill(
-                                label = "v${BuildConfig.VERSION_NAME}",
-                                tone = StatusTone.INFO
-                            )
-                            else -> StatusPill(
-                                label = "v${BuildConfig.VERSION_NAME}",
-                                tone = StatusTone.INFO
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.updater_card_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(onClick = onCheckUpdates) {
-                        Icon(Icons.Filled.SystemUpdate, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_check_updates))
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Idioma de la aplicación", "App Language"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        tr("Sigue automáticamente el idioma de Android o elige Español / English manualmente.", "Follows Android language automatically or switch between Español and English anytime."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            AppLanguage.SYSTEM to tr("Sistema (Auto)", "System (Auto)"),
-                            AppLanguage.SPANISH to "Español",
-                            AppLanguage.ENGLISH to "English"
-                        ).forEach { (lang, label) ->
-                            FilterChip(
-                                selected = selectedLanguage == lang,
-                                onClick = {
-                                    if (selectedLanguage != lang) {
-                                        selectedLanguage = lang
-                                        AppLocaleManager.setLanguage(context, lang)
-                                        onLanguageChanged()
-                                    }
-                                },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Motor de ejecución privilegiada", "Privileged Execution Engine"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        tr("Configura Shizuku (ADB/Root), Root directo (su) o el modo ADB por PC.", "Configure Shizuku (ADB/Root), Direct Root (su), or PC ADB Companion mode."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(onClick = onOpenSetup) { Text(tr("Configurar Shizuku / Root / ADB", "Configure Shizuku / Root / ADB")) }
-                }
-            }
-        }
-
-        item {
-            ToggleRow(
-                tr("Color dinámico Material You", "Material You Dynamic Color"),
-                tr("Paleta de colores del fondo de pantalla (Android 12+)", "Android 12+ wallpaper color palette"),
-                dynamicColor
-            ) { v ->
-                dynamicColor = v
-                SystemSettingsManager.setDynamicColor(context, v)
-                onThemeChanged()
-            }
-        }
-        item {
-            ToggleRow(
-                tr("Tema oscuro negro puro AMOLED", "Pure Black AMOLED Dark Theme"),
-                tr("Fondo #000000 real en modo oscuro", "True #000000 background in dark mode"),
-                pureBlack
-            ) { v ->
-                pureBlack = v
-                SystemSettingsManager.setPureBlack(context, v)
-                onThemeChanged()
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Arranque automático (al reiniciar)", "Auto-Start on Boot"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(tr("Monitor de acciones en primer plano", "Foreground Auto-Actions Watcher"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(tr("Reactiva reglas por app, congelador y limpieza al apagar pantalla", "Resumes per-app rules, auto-refreeze & screen-off clean"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = autoStartWatcher, onCheckedChange = { v ->
-                            autoStartWatcher = v
-                            BootAutoStartPrefs.setAutoStartWatcher(context, v)
-                        })
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(tr("Medidor flotante del sistema", "Floating System Meter Overlay"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(tr("Inicia el HUD de métricas automáticamente tras encender", "Starts the live HUD automatically on boot"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = autoStartOverlay, onCheckedChange = { v ->
-                            autoStartOverlay = v
-                            BootAutoStartPrefs.setAutoStartOverlay(context, v)
-                        })
-                    }
-                    Text(tr("Aplicar perfil al iniciar", "Apply Profile on Boot"), style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FilterChip(
-                            selected = bootProfileId == null,
-                            onClick = {
-                                bootProfileId = null
-                                BootAutoStartPrefs.setBootProfileId(context, null)
-                            },
-                            label = { Text(tr("Ninguno", "None"), maxLines = 1, softWrap = false) }
-                        )
-                        allProfiles.forEach { prof ->
-                            FilterChip(
-                                selected = bootProfileId == prof.id,
-                                onClick = {
-                                    bootProfileId = prof.id
-                                    BootAutoStartPrefs.setBootProfileId(context, prof.id)
-                                },
-                                label = { Text(prof.name, maxLines = 1, softWrap = false) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Respaldar y restaurar configuración", "Backup & Restore Configuration"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        tr(
-                            "Exporta o importa todos los presets, perfiles, historial del debloater, scripts de terminal y reglas de notificación en formato JSON.",
-                            "Export or import all presets, profiles, debloat history, terminal scripts, and notification rules as JSON."
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { exportLauncher.launch("SlimDroid-backup.json") },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(tr("Exportar JSON", "Export JSON"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(tr("Importar JSON", "Import JSON"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Restablecer ajustes del sistema", "System Reset Manager"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
-                    Text(
-                        tr(
-                            "Revierte animaciones, DPI, tasa de refresco, iconos de barra de estado, colores Monet, ajustes HWUI, constantes Doze, drivers ANGLE y permisos revocados a valores de fábrica.",
-                            "Reverts animations, DPI, refresh rate, status bar icons, Monet colors, HWUI tweaks, Doze constants, ANGLE overrides, and revoked permissions back to Android stock defaults."
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    Button(
-                        onClick = { showResetConfirm = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) { Text(tr("Revertir todos los ajustes", "Revert All System Tweaks")) }
-                }
-            }
-        }
-    }
-
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text(tr("¿Revertir todos los ajustes del sistema?", "Revert all system tweaks?")) },
-            text = {
-                Text(
-                    tr(
-                        "Esto restaurará los valores stock de Android en pantalla, HWUI, batería/Doze, opciones de desarrollador y permisos revocados.",
-                        "This will restore stock Android values across display, HWUI, battery/Doze, developer options, and revoked permissions."
-                    )
-                )
-            },
-            confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    onClick = {
-                        showResetConfirm = false
-                        scope.launch {
-                            val steps = withContext(Dispatchers.IO) { SystemResetManager.revertEverything(context) }
-                            Toast.makeText(
-                                context,
-                                AppLocaleManager.tr(context, "Se revirtieron $steps subsistema(s)", "Reverted $steps subsystem(s)"),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                ) { Text(tr("Revertir todo", "Revert Everything")) }
-            },
-            dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text(tr("Cancelar", "Cancel")) } }
-        )
     }
 }
