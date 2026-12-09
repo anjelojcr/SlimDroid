@@ -195,6 +195,8 @@
     <string name="tile_width">Display Width</string>
     <string name="tile_profile">System Profile</string>
     <string name="tile_terminal">Quick Shell</string>
+    <string name="tile_layout_bounds">Layout Bounds</string>
+    <string name="tile_grid_overlay">Grid Guides</string>
 
     <!-- Home Screen Widget -->
     <string name="widget_description">Live free RAM, battery telemetry, and 1-tap Quick Clean.</string>

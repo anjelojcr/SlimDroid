@@ -6,28 +6,28 @@
 
 > **Idioma / Language:** **🇪🇸 Español** | [🇬🇧 English](README.en.md)
 
-Completa **Caja de Herramientas del Sistema Android** (56+ utilidades) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Búsqueda Global**, widget de escritorio y motor unificado con ejecución por lotes **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
+Completa **Caja de Herramientas del Sistema Android** (60+ utilidades) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Suite DevTools Pro** (AXML Manifest real, Explorador DEX/Packer, Color Picker con lupa 9x, Guías/Regla flotante, Extractor de texto de pantalla y Laboratorio JSON/Hash/getprop), **Búsqueda Global**, widget de escritorio y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
 
 [![Último Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Descargar%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-blue.svg)](LICENSE)
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`DroidForge-v4.0.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`DroidForge-v4.1.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Conserva el mismo `applicationId` y firma V3 que SlimDroid `v2.0.1`+, así que actualiza directo desde el botón OTA sin perder tus perfiles).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
-## Funcionalidades Completas (56+ Herramientas)
+## Funcionalidades Completas (60+ Herramientas)
 
 ### Pestañas Principales (Dock flotante Material 3 deslizable + Búsqueda Global)
 - **Inicio**: Cockpit de telemetría en vivo (RAM libre, Batería %/°C, Espacio libre, Pantalla Hz/DPI), controles rápidos (Cafeína, AOD, Juegos, RAM, SystemUI, Rotación), escalas de animación con **probador en vivo**, cuadro numérico directo de DPI y **Accesos rápidos Pro** (Firewall sin VPN, Autoarranque, Inspector APK, Logcat).
 - **Mantenimiento**: **Limpieza rápida**, **Analizador profundo de RAM (`dumpsys meminfo`)**, **Analizador de Almacenamiento y Archivos Pesados (>20 MB y APKs antiguos)**, **Gestor de Autoarranque (`BOOT_COMPLETED`)**, **Mantenimiento programado**, caché global y **Limpiador de WhatsApp**.
 - **Medidor del sistema**: **Gráfica histórica en tiempo real en Java `Canvas` (CPU/Batería/RAM)** + superposición flotante personalizable (posición guardada, opacidad, texto, modo **tocar a través** y pausa con pantalla apagada) con 8 métricas en vivo.
-- **Desarrollador**: Atajos directos a **Visor Logcat en vivo** e **Inspector de Layout UI (`uiautomator`)**, *Opciones para desarrolladores*, *Apps* y *Entrada y dibujo*.
-- **Herramientas**: 8 categorías con tarjetas Material 3 Expressive, **Debloater UAD-ng optimizado con `executeBatch` + Multi-Usuario / Apps Duales + Eliminar a la fuerza (bajo riesgo) con respaldo automático del APK**, **Firewall sin VPN (`netpolicy` + Root `iptables`)**, **Inspector APK / Manifest / Firma SHA-256 / `.so` / Sensores**, **Congelador de apps** y **Monitor de procesos**.
+- **Desarrollador**: Launchpad DevTools Pro (**Logcat en vivo**, **Inspector Layout UI con mapa interactivo + XML**, **Selector de Color 9x**, **Guías/Regla flotante y medidor de fuentes**, **Copiar Texto de cualquier app** y **Laboratorio JSON/Hash/Multilínea/getprop**), más 18+ toggles instantáneos (Sobredibujado GPU, MSAA 4x, Modo Estricto, Pantalla activa al cargar, Servicios activos y SystemUI Tuner).
+- **Herramientas**: 8 categorías Material 3 Expressive, **Debloater UAD-ng con `executeBatch` + Multi-Usuario + Eliminar a la fuerza con respaldo APK**, **Firewall sin VPN**, **Inspector APK con decodificador binario AXML de `AndroidManifest.xml`, explorador de clases/strings DEX, detector de Packers/Protectores, certificado X.509 completo y extractor `.so`**, **Congelador de apps** y **Monitor de procesos**.
 - **Batería**: Medidor circular animado de 270° en Java (`Canvas`), telemetría en vivo (Temperatura, Corriente mA, Voltaje y Potencia en Watts), alertas de carga baja/máxima, perfiles Doze/Ahorro, lista blanca de Doze con selector visual de apps y revelador de alarmas.
 - **Shell**: Consola interactiva con cabecera cyber-terminal en Java, indicador `EXIT`, **historial reciente de comandos**, Perfiles del sistema + servicio inteligente con pausa en reposo, y Centro de notificaciones.
-- **Extra**: **Widget de escritorio** (RAM libre, Batería y Limpieza rápida en 1 toque), **10 íconos individuales para Mosaicos de Ajustes Rápidos**, **Arranque automático al reiniciar** y **Selector visual de apps** en Hz/DPI por app.
+- **Extra**: **Widget de escritorio**, **12 Mosaicos de Ajustes Rápidos (incluyendo Límites de diseño y Guías/Regla)**, **Arranque automático al reiniciar** y **Selector visual de apps** en Hz/DPI por app.
 
 ### Categorías en Herramientas
 1. **Aplicaciones (9)**:

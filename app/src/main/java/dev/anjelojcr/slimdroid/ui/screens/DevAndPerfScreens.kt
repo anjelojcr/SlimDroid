@@ -32,7 +32,10 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Colorize
+import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PermMedia
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
@@ -121,7 +125,11 @@ import kotlin.math.roundToInt
 @Composable
 fun DeveloperScreen(
     onOpenLogcat: () -> Unit = {},
-    onOpenLayoutInspector: () -> Unit = {}
+    onOpenLayoutInspector: () -> Unit = {},
+    onOpenColorPicker: () -> Unit = {},
+    onOpenDesignTools: () -> Unit = {},
+    onOpenTextExtractor: () -> Unit = {},
+    onOpenDevLab: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -129,6 +137,7 @@ fun DeveloperScreen(
     var adb by remember { mutableStateOf(DeveloperOptionsManager.isAdbEnabled(context)) }
     var adbWifi by remember { mutableStateOf(DeveloperOptionsManager.isAdbWifiEnabled(context)) }
     var sensorsOff by remember { mutableStateOf(DeveloperOptionsManager.isSensorsOff(context)) }
+    var stayAwake by remember { mutableStateOf(DeveloperOptionsManager.isStayAwake(context)) }
 
     var alwaysFinish by remember { mutableStateOf(DeveloperOptionsManager.isAlwaysFinishActivities(context)) }
     var bgLimit by remember { mutableStateOf(DeveloperOptionsManager.isBackgroundProcessLimited(context)) }
@@ -137,6 +146,10 @@ fun DeveloperScreen(
     var pointerLoc by remember { mutableStateOf(DeveloperOptionsManager.isPointerLocation(context)) }
     var layoutBounds by remember { mutableStateOf(false) }
     var gpuBars by remember { mutableStateOf(false) }
+    var gpuOverdraw by remember { mutableStateOf(false) }
+    var gpuViewUpdates by remember { mutableStateOf(false) }
+    var forceMsaa by remember { mutableStateOf(false) }
+    var strictMode by remember { mutableStateOf(false) }
     var forceRtl by remember { mutableStateOf(false) }
 
     var clockSeconds by remember { mutableStateOf(DeveloperOptionsManager.isClockSeconds(context)) }
@@ -147,6 +160,10 @@ fun DeveloperScreen(
             forceRtl = DeveloperOptionsManager.isForceRtl()
             layoutBounds = DeveloperOptionsManager.isLayoutBounds()
             gpuBars = DeveloperOptionsManager.isGpuProfiling()
+            gpuOverdraw = HwuiTweaksManager.isOverdrawDebug()
+            gpuViewUpdates = HwuiTweaksManager.isDirtyRegions()
+            forceMsaa = DeveloperOptionsManager.isForceMsaa()
+            strictMode = DeveloperOptionsManager.isStrictMode()
         }
     }
 
@@ -168,49 +185,20 @@ fun DeveloperScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Herramientas Pro de depuración (DevTools)
+        // Herramientas Pro de depuración y diseño (DevTools Pro Suite)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    onClick = onOpenLogcat,
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ToolIconBadge(icon = Icons.Filled.BugReport, accent = CategoryAccents.Performance, size = 36.dp, iconSize = 18.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text("Logcat", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(tr("Logs en vivo", "Live logs"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DevShortcutTile("Logcat", tr("Logs en vivo", "Live logs"), Icons.Filled.BugReport, CategoryAccents.Performance, Modifier.weight(1f), onOpenLogcat)
+                    DevShortcutTile("Layout UI", tr("Mapa + XML", "Wireframe"), Icons.Filled.Layers, CategoryAccents.Apps, Modifier.weight(1f), onOpenLayoutInspector)
                 }
-                Surface(
-                    onClick = onOpenLayoutInspector,
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ToolIconBadge(icon = Icons.Filled.Layers, accent = CategoryAccents.Apps, size = 36.dp, iconSize = 18.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text("Layout UI", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(tr("Jerarquía", "Hierarchy"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                    }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DevShortcutTile(tr("Color Picker", "Color Picker"), tr("Lupa HEX/RGB", "HEX/RGB loupe"), Icons.Filled.Colorize, CategoryAccents.SystemUi, Modifier.weight(1f), onOpenColorPicker)
+                    DevShortcutTile(tr("Guías y Regla", "Grid & Ruler"), tr("DP/PX + Fuentes", "DP/PX + Fonts"), Icons.Filled.GridOn, CategoryAccents.Apk, Modifier.weight(1f), onOpenDesignTools)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DevShortcutTile(tr("Copiar Texto", "Screen Text"), tr("De cualquier app", "Any screen"), Icons.Filled.TextFields, CategoryAccents.Automation, Modifier.weight(1f), onOpenTextExtractor)
+                    DevShortcutTile("Dev Lab", "JSON · Hash · prop", Icons.Filled.DataObject, CategoryAccents.Device, Modifier.weight(1f), onOpenDevLab)
                 }
             }
         }
@@ -219,13 +207,14 @@ fun DeveloperScreen(
         item {
             SectionHeader(
                 title = tr("Opciones para desarrolladores", "Developer Options"),
-                subtitle = tr("Depuración ADB y privacidad de sensores", "ADB debugging & hardware sensor privacy"),
+                subtitle = tr("Depuración ADB, pantalla activa y privacidad de sensores", "ADB debugging, stay awake & hardware sensor privacy"),
                 icon = Icons.Filled.Code,
                 accent = CategoryAccents.Apps
             )
         }
         item { ToggleRow(tr("Depuración USB", "USB Debugging"), "adb_enabled", adb) { v -> toggle("ADB USB", { DeveloperOptionsManager.setAdbEnabled(context, v) }) { adb = v } } }
         item { ToggleRow(tr("Depuración inalámbrica", "Wireless Debugging"), "adb_wifi_enabled", adbWifi) { v -> toggle("ADB Wi-Fi", { DeveloperOptionsManager.setAdbWifiEnabled(context, v) }) { adbWifi = v } } }
+        item { ToggleRow(tr("Pantalla activa al cargar", "Stay Awake While Charging"), "stay_on_while_plugged_in", stayAwake) { v -> toggle(AppLocaleManager.tr(context, "Pantalla activa", "Stay Awake"), { DeveloperOptionsManager.setStayAwake(context, v) }) { stayAwake = v } } }
         item {
             ToggleRow(
                 tr("Sensores desactivados", "Sensors Off"),
@@ -262,8 +251,8 @@ fun DeveloperScreen(
         // Sección 3: Entrada y dibujo
         item {
             SectionHeader(
-                title = tr("Entrada y dibujo", "Input & Drawing"),
-                subtitle = tr("Depuración táctil, diseño visual y rendimiento GPU", "Touch overlays, layout bounds, GPU bars & RTL"),
+                title = tr("Entrada, dibujo y GPU", "Input, Drawing & GPU"),
+                subtitle = tr("Depuración táctil, límites, sobredibujado GPU, MSAA y RTL", "Touch overlays, bounds, GPU overdraw, MSAA & RTL"),
                 icon = Icons.Filled.TouchApp,
                 accent = CategoryAccents.SystemUi,
                 modifier = Modifier.padding(top = 8.dp)
@@ -272,13 +261,17 @@ fun DeveloperScreen(
         item { ToggleRow(tr("Mostrar toques", "Show Touches"), "show_touches", showTouches) { v -> toggle(AppLocaleManager.tr(context, "Toques", "Touches"), { DeveloperOptionsManager.setShowTouches(context, v) }) { showTouches = v } } }
         item { ToggleRow(tr("Ubicación del puntero", "Pointer Location"), "pointer_location", pointerLoc) { v -> toggle(AppLocaleManager.tr(context, "Puntero", "Pointer"), { DeveloperOptionsManager.setPointerLocation(context, v) }) { pointerLoc = v } } }
         item { ToggleRow(tr("Mostrar límites de diseño", "Show Layout Bounds"), "debug.layout", layoutBounds) { v -> toggle("Layout Bounds", { DeveloperOptionsManager.setLayoutBounds(v) }) { layoutBounds = v } } }
+        item { ToggleRow(tr("Depurar sobredibujado GPU", "Debug GPU Overdraw"), "debug.hwui.overdraw=show", gpuOverdraw) { v -> toggle("GPU Overdraw", { HwuiTweaksManager.setOverdrawDebug(v) }) { gpuOverdraw = v } } }
         item { ToggleRow(tr("Perfil de renderización de GPU", "GPU Rendering Profile"), "debug.hwui.profile=visual_bars", gpuBars) { v -> toggle("GPU Profile", { DeveloperOptionsManager.setGpuProfiling(v) }) { gpuBars = v } } }
+        item { ToggleRow(tr("Actualizaciones de vista GPU", "GPU View Updates"), "debug.hwui.show_dirty_regions", gpuViewUpdates) { v -> toggle("GPU Updates", { HwuiTweaksManager.setDirtyRegions(v) }) { gpuViewUpdates = v } } }
+        item { ToggleRow(tr("Forzar MSAA 4x (OpenGL)", "Force 4x MSAA"), "debug.egl.force_msaa", forceMsaa) { v -> toggle("4x MSAA", { DeveloperOptionsManager.setForceMsaa(v) }) { forceMsaa = v } } }
+        item { ToggleRow(tr("Modo estricto visual", "Strict Mode Visual Flash"), "persist.sys.strictmode.visual", strictMode) { v -> toggle("Strict Mode", { DeveloperOptionsManager.setStrictMode(v) }) { strictMode = v } } }
         item { ToggleRow(tr("Forzar diseño RTL", "Force RTL Layout"), "debug.force_rtl", forceRtl) { v -> toggle("RTL", { DeveloperOptionsManager.setForceRtl(v) }) { forceRtl = v } } }
 
-        // Extras de interfaz rápida
+        // Extras de interfaz rápida y accesos directos de sistema
         item {
             SectionHeader(
-                title = tr("Sistema y barra de estado", "System & Status Bar"),
+                title = tr("Sistema y accesos rápidos", "System & Quick Launchers"),
                 icon = Icons.Filled.Bolt,
                 accent = CategoryAccents.QuickTweaks,
                 modifier = Modifier.padding(top = 8.dp)
@@ -286,6 +279,64 @@ fun DeveloperScreen(
         }
         item { ToggleRow(tr("Segundos en el reloj", "Clock Seconds"), "clock_seconds", clockSeconds) { v -> toggle(AppLocaleManager.tr(context, "Reloj", "Clock"), { DeveloperOptionsManager.setClockSeconds(context, v) }) { clockSeconds = v } } }
         item { ToggleRow(tr("Rotación automática", "Auto-Rotate"), "accelerometer_rotation", autoRotate) { v -> toggle(AppLocaleManager.tr(context, "Rotación", "Auto-Rotate"), { DeveloperOptionsManager.setAutoRotation(context, v) }) { autoRotate = v } } }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.openRunningServices() }
+                            if (!ok) {
+                                Toast.makeText(context, AppLocaleManager.tr(context, "Requiere Shizuku/Root o ajustes OEM", "Requires Shizuku/Root"), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text(tr("Servicios activos", "Running Services"), maxLines = 1, softWrap = false) }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.openSystemUiTuner() }
+                            if (!ok) {
+                                Toast.makeText(context, AppLocaleManager.tr(context, "No disponible en esta ROM", "Unavailable on this ROM"), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text("SystemUI Tuner", maxLines = 1, softWrap = false) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevShortcutTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ToolIconBadge(icon = icon, accent = accent, size = 36.dp, iconSize = 18.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

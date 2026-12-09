@@ -95,8 +95,11 @@ import dev.anjelojcr.slimdroid.ui.screens.BatteryHealthScreen
 import dev.anjelojcr.slimdroid.ui.screens.BatteryTweaksScreen
 import dev.anjelojcr.slimdroid.ui.screens.ButtonRemapperScreen
 import dev.anjelojcr.slimdroid.ui.screens.CarrierNameScreen
+import dev.anjelojcr.slimdroid.ui.screens.ColorPickerScreen
 import dev.anjelojcr.slimdroid.ui.screens.CompileBoosterScreen
 import dev.anjelojcr.slimdroid.ui.screens.DataLimitsScreen
+import dev.anjelojcr.slimdroid.ui.screens.DesignToolsScreen
+import dev.anjelojcr.slimdroid.ui.screens.DevUtilityLabScreen
 import dev.anjelojcr.slimdroid.ui.screens.DeveloperScreen
 import dev.anjelojcr.slimdroid.ui.screens.DeviceCheckScreen
 import dev.anjelojcr.slimdroid.ui.screens.DozeWhitelistScreen
@@ -123,6 +126,7 @@ import dev.anjelojcr.slimdroid.ui.screens.QsTilesScreen
 import dev.anjelojcr.slimdroid.ui.screens.RamAnalyzerScreen
 import dev.anjelojcr.slimdroid.ui.screens.RefreshRateScreen
 import dev.anjelojcr.slimdroid.ui.screens.SaveToDeviceScreen
+import dev.anjelojcr.slimdroid.ui.screens.ScreenTextExtractorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ScreenshotActionsScreen
 import dev.anjelojcr.slimdroid.ui.screens.SettingsAndBackupScreen
 import dev.anjelojcr.slimdroid.ui.screens.SettingsDatabaseScreen
@@ -357,6 +361,9 @@ fun SlimDroidRoot(
                     ToolRoute.CARRIER_NAME -> CarrierNameScreen()
                     ToolRoute.ALARM_REVEALER -> AlarmRevealerScreen()
                     ToolRoute.LAYOUT_INSPECTOR -> LayoutInspectorScreen()
+                    ToolRoute.COLOR_PICKER -> ColorPickerScreen()
+                    ToolRoute.DESIGN_TOOLS -> DesignToolsScreen()
+                    ToolRoute.SCREEN_TEXT_COPY -> ScreenTextExtractorScreen()
 
                     // Display & Performance
                     ToolRoute.GRAPHICS_HWUI -> GraphicsHwuiScreen()
@@ -373,6 +380,7 @@ fun SlimDroidRoot(
                     // Device
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()
                     ToolRoute.STORAGE_ANALYZER -> StorageAnalyzerScreen()
+                    ToolRoute.DEV_UTILITY_LAB -> DevUtilityLabScreen()
 
                     // Connectivity
                     ToolRoute.APP_FIREWALL -> AppFirewallScreen()
@@ -425,7 +433,11 @@ fun SlimDroidRoot(
                     MainTab.SYSTEM_METER -> OptimizerScreen()
                     MainTab.DEVELOPER -> DeveloperScreen(
                         onOpenLogcat = { activeTool = ToolRoute.LOGCAT_VIEWER },
-                        onOpenLayoutInspector = { activeTool = ToolRoute.LAYOUT_INSPECTOR }
+                        onOpenLayoutInspector = { activeTool = ToolRoute.LAYOUT_INSPECTOR },
+                        onOpenColorPicker = { activeTool = ToolRoute.COLOR_PICKER },
+                        onOpenDesignTools = { activeTool = ToolRoute.DESIGN_TOOLS },
+                        onOpenTextExtractor = { activeTool = ToolRoute.SCREEN_TEXT_COPY },
+                        onOpenDevLab = { activeTool = ToolRoute.DEV_UTILITY_LAB }
                     )
                     MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected ->
                         openExclusionsTab = false

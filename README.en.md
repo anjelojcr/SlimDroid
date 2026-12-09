@@ -6,28 +6,28 @@
 
 > **Language / Idioma:** [🇪🇸 Español](README.md) | **🇬🇧 English**
 
-Complete **Android System Toolbox** (56+ tools) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts, **Global Search**, Home Screen Widget, and a unified batch-optimized **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
+Complete **Android System Toolbox** (60+ tools) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts/loupe, **DevTools Pro Suite** (Binary AXML Manifest decoder, DEX & Packer explorer, 9x pixel Color Picker, floating Grid & Ruler overlay, Universal Screen Text Copy, and JSON/Hash/getprop Lab), **Global Search**, Home Screen Widget, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
 
 [![Latest Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Download%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![License GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 ## Download & Install
 
-1. Download the signed **`DroidForge-v4.0.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`DroidForge-v4.1.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(Keeps the same `applicationId` and V3 keystore as SlimDroid `v2.0.1`+, so in-app OTA updates seamlessly preserve all your settings).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
-## Complete Feature Suite (56+ Tools)
+## Complete Feature Suite (60+ Tools)
 
 ### Main Tabs (Scrollable Material 3 Floating Dock + Global Search)
 - **Home**: Live telemetry cockpit (free RAM, Battery %/°C, Free Storage, Display Hz/DPI), quick-action toggles (Caffeine, AOD, Game, RAM, SystemUI, Rotation), Animation Scales with **live preview**, direct numeric DPI input, and **Pro Quick Access** cards (No-VPN Firewall, Auto-Start, APK Inspector, Live Logcat).
 - **Maintenance**: 1-tap **Quick Clean**, **Deep RAM Analyzer (`dumpsys meminfo`)**, **Storage & Heavy Files Analyzer (>20 MB & old APKs)**, **Boot Auto-Start Manager (`BOOT_COMPLETED`)**, **Scheduled Maintenance**, cache trim, and **WhatsApp Cleaner**.
 - **System Meter**: **Live Java `Canvas` Multi-Series Telemetry Chart (CPU/Battery/RAM)** + customizable floating HUD (persisted drag position, opacity, text size, **click-through** game mode & screen-off pause) with 8 live metrics.
-- **Developer**: Quick cards for **Live Logcat Viewer** & **UI Layout Inspector (`uiautomator`)**, *Developer Options*, *Apps*, and *Input & Drawing*.
-- **Tools**: 8 Material 3 Expressive categories, **batch-accelerated Multi-User / Dual-Apps UAD-ng Debloater with Force Remove & automatic APK backup**, **No-VPN Firewall (`netpolicy` + Root `iptables`)**, **App/Manifest/SHA-256/`.so`/Sensors Inspector**, **App Freezer**, and **Live Process Monitor**.
+- **Developer**: DevTools Pro launchpad (**Live Logcat**, **Interactive Wireframe UI Layout Inspector + XML export**, **9x Screen Color Picker**, **Floating Grid Guides, Ruler & Font Measurer**, **Universal Screen Text Copy**, and **JSON/Hash/Multiline/getprop Lab**), plus 18+ instant toggles (GPU Overdraw, 4x MSAA, Strict Mode, Stay Awake, Running Services & SystemUI Tuner).
+- **Tools**: 8 Material 3 Expressive categories, **batch-accelerated Multi-User UAD-ng Debloater with Force Remove & automatic APK backup**, **No-VPN Firewall**, **App/Manifest/DEX Inspector (native binary AXML decoder, DEX class & string explorer, Packer detector, full X.509 cert details & `.so` puller)**, **App Freezer**, and **Live Process Monitor**.
 - **Battery**: Native Java 270° animated circular arc gauge, live electrical telemetry (Temperature, Current mA, Voltage & Power in Watts), charge alerts, Doze/Saver presets, Doze Whitelist with visual app picker, and Alarm Revealer.
 - **Shell**: Cyber-console Terminal with native Java header, `EXIT` badge, **recent command history**, System Profiles + power-aware Foreground Watcher, and Notification Hub.
-- **Extras**: **Home Screen Widget** (live RAM/Battery & 1-tap Quick Clean), **10 custom Quick Settings Tile icons**, **Auto-Start on Boot**, and **Visual App Pickers** for per-app Hz & DPI.
+- **Extras**: **Home Screen Widget**, **12 Quick Settings Tiles (including Layout Bounds & Grid Guides)**, **Auto-Start on Boot**, and **Visual App Pickers** for per-app Hz & DPI.
 
 ### Tools Categories
 1. **Apps (9)**:

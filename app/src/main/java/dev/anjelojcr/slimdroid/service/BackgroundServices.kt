@@ -62,14 +62,14 @@ private fun ensureChannels(context: Context) {
         nm.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_SERVICES,
-                AppLocaleManager.tr(context, "Servicios en segundo plano de SlimDroid", "SlimDroid Background Services"),
+                AppLocaleManager.tr(context, "Servicios en segundo plano de DroidForge", "DroidForge Background Services"),
                 NotificationManager.IMPORTANCE_LOW
             )
         )
         nm.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ALERTS,
-                AppLocaleManager.tr(context, "Alertas de batería de SlimDroid", "SlimDroid Battery Alerts"),
+                AppLocaleManager.tr(context, "Alertas de batería de DroidForge", "DroidForge Battery Alerts"),
                 NotificationManager.IMPORTANCE_HIGH
             )
         )
@@ -127,7 +127,7 @@ class ForegroundAppWatcherService : Service() {
             201,
             buildServiceNotification(
                 this,
-                AppLocaleManager.tr(this, "SlimDroid Acciones Automáticas", "SlimDroid Auto-Actions"),
+                AppLocaleManager.tr(this, "DroidForge Acciones Automáticas", "DroidForge Auto-Actions"),
                 AppLocaleManager.tr(this, "Supervisando reglas por app (pausa al apagar pantalla)", "Watching per-app rules (pauses on screen off)")
             )
         )
@@ -347,7 +347,7 @@ class FpsOverlayService : Service() {
             202,
             buildServiceNotification(
                 this,
-                AppLocaleManager.tr(this, "SlimDroid Medidor del sistema", "SlimDroid System Meter"),
+                AppLocaleManager.tr(this, "DroidForge Medidor del sistema", "DroidForge System Meter"),
                 AppLocaleManager.tr(this, "Superposición en tiempo real activa", "Live overlay active")
             )
         )
@@ -364,7 +364,7 @@ class FpsOverlayService : Service() {
                 setTextColor(Color.WHITE)
                 setPadding(22, 12, 22, 12)
                 typeface = android.graphics.Typeface.MONOSPACE
-                text = "SlimDroid Meter"
+                text = "DroidForge Meter"
             }
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY

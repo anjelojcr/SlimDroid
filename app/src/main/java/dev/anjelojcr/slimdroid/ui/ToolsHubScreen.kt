@@ -33,11 +33,14 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Image
@@ -66,6 +69,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wifi
@@ -211,8 +215,8 @@ enum class ToolRoute(
         ToolCategory.APK_TOOLS, Icons.Filled.InstallMobile
     ),
     APP_DEEP_INSPECTOR(
-        "App & Manifest Inspector", "Inspector APK / Manifest / .so",
-        "Inspect Manifest, SHA-256 cert, components, .so libs & sensors", "Explora Manifest, firma SHA-256, componentes, .so y sensores",
+        "App, Manifest & DEX Inspector", "Inspector APK / Manifest / DEX",
+        "Decoded AXML Manifest, DEX classes, Packer detector, X.509 & .so", "Manifest XML real, clases DEX, detector Packer, X.509 y .so",
         ToolCategory.APK_TOOLS, Icons.Filled.Apps
     ),
 
@@ -281,7 +285,7 @@ enum class ToolRoute(
     ),
     QS_TILES(
         "Quick Settings Tiles", "Mosaicos de ajustes rápidos",
-        "Configure all 10 built-in Quick Settings tiles", "Configura los 10 mosaicos integrados de DroidForge",
+        "Configure all 12 built-in Quick Settings tiles", "Configura los 12 mosaicos integrados de DroidForge",
         ToolCategory.SYSTEM_UI, Icons.Filled.DashboardCustomize
     ),
     CARRIER_NAME(
@@ -296,8 +300,28 @@ enum class ToolRoute(
     ),
     LAYOUT_INSPECTOR(
         "UI Layout Inspector", "Inspector de Layout UI",
-        "Live screen View hierarchy, IDs & bounds (uiautomator)", "Jerarquía real de vistas en pantalla, IDs y medidas en px",
+        "Interactive View wireframe, IDs, dp/px bounds & XML export", "Mapa interactivo de vistas, IDs, medidas dp/px y XML",
         ToolCategory.SYSTEM_UI, Icons.Filled.Layers
+    ),
+    COLOR_PICKER(
+        "Screen Color Picker", "Selector de Color en Pantalla",
+        "9x pixel loupe: HEX, ARGB, RGB, CMYK, HSL & coordinates", "Lupa 9x de píxeles: HEX, ARGB, RGB, CMYK, HSL y px/dp",
+        ToolCategory.SYSTEM_UI, Icons.Filled.Colorize
+    ),
+    DESIGN_TOOLS(
+        "Grid Guides, Ruler & Fonts", "Guías, Regla y Fuentes",
+        "Floating dp grid overlay, DP↔PX converter & SP font measurer", "Cuadrícula dp flotante, regla, conversor DP/PX y fuentes SP",
+        ToolCategory.SYSTEM_UI, Icons.Filled.GridOn
+    ),
+    SCREEN_TEXT_COPY(
+        "Universal Screen Text Copy", "Copiar Texto de Pantalla",
+        "Extract & copy text from any screen (even locked apps)", "Extrae y copia texto de cualquier app aunque bloquee copiar",
+        ToolCategory.SYSTEM_UI, Icons.Filled.TextFields
+    ),
+    DEV_UTILITY_LAB(
+        "Developer Utility Lab", "Laboratorio Dev (JSON/Hash/prop)",
+        "JSON formatter, MD5/SHA/Base64, Multiline & getprop/VM", "Formateador JSON, MD5/SHA/Base64, Multilínea y getprop/VM",
+        ToolCategory.DEVICE, Icons.Filled.DataObject
     ),
 
     // 5. Pantalla y rendimiento (7)

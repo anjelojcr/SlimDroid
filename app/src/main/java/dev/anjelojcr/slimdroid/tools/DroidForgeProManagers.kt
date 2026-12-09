@@ -458,14 +458,18 @@ data class AppDeepInspection(
     val uid: Int,
     val minSdk: Int,
     val targetSdk: Int,
+    val applicationClass: String,
     val apkPath: String,
     val apkSizeBytes: Long,
+    val apkMd5: String,
     val dataDir: String,
     val nativeLibDir: String,
     val firstInstallMs: Long,
     val lastUpdateMs: Long,
     val sha256Cert: String,
     val md5Cert: String,
+    val certDetails: X509CertDetails?,
+    val packer: PackerDetectionResult,
     val activities: List<String>,
     val services: List<String>,
     val receivers: List<String>,
@@ -520,17 +524,25 @@ object AppDeepInspectorManager {
 
         val sha256 = certBytes?.let { digestHex(it, "SHA-256") } ?: "N/A"
         val md5 = certBytes?.let { digestHex(it, "MD5") } ?: "N/A"
+        val certDetails = X509CertInspector.inspect(certBytes)
+        val apkMd5 = if (apkPath.isNotBlank() && apkSize in 1L..(120L * 1024L * 1024L)) {
+            X509CertInspector.fileDigestHex(File(apkPath), "MD5")
+        } else {
+            "N/A"
+        }
 
-        val nativeLibs = runCatching {
+        val allZipEntries = runCatching {
             if (apkPath.isBlank()) emptyList()
             else ZipFile(apkPath).use { zip ->
-                zip.entries().asSequence()
-                    .map { it.name }
-                    .filter { it.startsWith("lib/") && it.endsWith(".so") }
-                    .sorted()
-                    .toList()
+                zip.entries().asSequence().map { it.name }.toList()
             }
         }.getOrDefault(emptyList())
+
+        val nativeLibs = allZipEntries
+            .filter { it.startsWith("lib/") && it.endsWith(".so") }
+            .sorted()
+
+        val packer = ApkPackerDetector.detect(allZipEntries, ai.className)
 
         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             pi.longVersionCode
@@ -546,14 +558,18 @@ object AppDeepInspectorManager {
             uid = ai.uid,
             minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ai.minSdkVersion else 0,
             targetSdk = ai.targetSdkVersion,
+            applicationClass = ai.className.orEmpty(),
             apkPath = apkPath,
             apkSizeBytes = apkSize,
+            apkMd5 = apkMd5,
             dataDir = ai.dataDir.orEmpty(),
             nativeLibDir = ai.nativeLibraryDir.orEmpty(),
             firstInstallMs = pi.firstInstallTime,
             lastUpdateMs = pi.lastUpdateTime,
             sha256Cert = sha256,
             md5Cert = md5,
+            certDetails = certDetails,
+            packer = packer,
             activities = pi.activities?.map { it.name }.orEmpty().sorted(),
             services = pi.services?.map { it.name }.orEmpty().sorted(),
             receivers = pi.receivers?.map { it.name }.orEmpty().sorted(),
@@ -647,23 +663,60 @@ data class UiHierarchyNode(
     val widthPx: Int,
     val heightPx: Int,
     val clickable: Boolean,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val leftPx: Int = 0,
+    val topPx: Int = 0,
+    val rightPx: Int = 0,
+    val bottomPx: Int = 0,
+    val scrollable: Boolean = false,
+    val focusable: Boolean = false,
+    val checkable: Boolean = false,
+    val checked: Boolean = false
+)
+
+data class LayoutCaptureResult(
+    val nodes: List<UiHierarchyNode>,
+    val rawXml: String,
+    val error: String
 )
 
 object LayoutInspectorManager {
 
     fun captureCurrentHierarchy(): Pair<List<UiHierarchyNode>, String> {
+        val full = captureCurrentHierarchyWithRaw()
+        return full.nodes to full.error
+    }
+
+    fun captureCurrentHierarchyWithRaw(): LayoutCaptureResult {
         if (!CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
-            return emptyList<UiHierarchyNode>() to "Requires Shizuku or Root access"
+            return LayoutCaptureResult(emptyList(), "", "Requires Shizuku or Root access")
         }
         val tmpPath = "/data/local/tmp/droidforge_ui.xml"
         val res = CommandExecutor.execute(
             arrayOf("sh", "-c", "uiautomator dump $tmpPath >/dev/null 2>&1 && cat $tmpPath && rm -f $tmpPath")
         )
         if (res.output.isBlank() || !res.output.contains("<hierarchy")) {
-            return emptyList<UiHierarchyNode>() to (res.output.ifBlank { "uiautomator dump returned empty output" })
+            return LayoutCaptureResult(
+                emptyList(),
+                "",
+                res.output.ifBlank { "uiautomator dump returned empty output" }
+            )
         }
-        return parseUiAutomatorXml(res.output) to ""
+        return LayoutCaptureResult(parseUiAutomatorXml(res.output), res.output, "")
+    }
+
+    fun exportLayoutXml(rawXml: String): String? {
+        if (rawXml.isBlank()) return null
+        val dir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "${PackageArchiveHelper.EXPORT_DIR}/layouts"
+        )
+        return runCatching {
+            if (!dir.exists()) dir.mkdirs()
+            val outFile = File(dir, "layout_${System.currentTimeMillis()}.xml")
+            outFile.writeText(rawXml, Charsets.UTF_8)
+            outFile.absolutePath
+        }.getOrNull()
     }
 
     internal fun parseUiAutomatorXml(xml: String): List<UiHierarchyNode> {
@@ -678,13 +731,17 @@ object LayoutInspectorManager {
                 attrs[attr.groupValues[1]] = attr.groupValues[2]
             }
             val bounds = attrs["bounds"].orEmpty()
+            var x1 = 0
+            var y1 = 0
+            var x2 = 0
+            var y2 = 0
             var w = 0
             var h = 0
             boundsRegex.find(bounds)?.let { bm ->
-                val x1 = bm.groupValues[1].toIntOrNull() ?: 0
-                val y1 = bm.groupValues[2].toIntOrNull() ?: 0
-                val x2 = bm.groupValues[3].toIntOrNull() ?: 0
-                val y2 = bm.groupValues[4].toIntOrNull() ?: 0
+                x1 = bm.groupValues[1].toIntOrNull() ?: 0
+                y1 = bm.groupValues[2].toIntOrNull() ?: 0
+                x2 = bm.groupValues[3].toIntOrNull() ?: 0
+                y2 = bm.groupValues[4].toIntOrNull() ?: 0
                 w = (x2 - x1).coerceAtLeast(0)
                 h = (y2 - y1).coerceAtLeast(0)
             }
@@ -705,7 +762,15 @@ object LayoutInspectorManager {
                     widthPx = w,
                     heightPx = h,
                     clickable = attrs["clickable"] == "true",
-                    enabled = attrs["enabled"] != "false"
+                    enabled = attrs["enabled"] != "false",
+                    leftPx = x1,
+                    topPx = y1,
+                    rightPx = x2,
+                    bottomPx = y2,
+                    scrollable = attrs["scrollable"] == "true",
+                    focusable = attrs["focusable"] == "true",
+                    checkable = attrs["checkable"] == "true",
+                    checked = attrs["checked"] == "true"
                 )
             )
         }

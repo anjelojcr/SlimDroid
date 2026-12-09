@@ -162,3 +162,51 @@ class TerminalTileService : TileService() {
         }
     }
 }
+
+class LayoutBoundsTileService : TileService() {
+    override fun onStartListening() {
+        thread {
+            val active = DeveloperOptionsManager.isLayoutBounds()
+            qsTile?.apply {
+                state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                updateTile()
+            }
+        }
+    }
+
+    override fun onClick() {
+        thread {
+            val next = !DeveloperOptionsManager.isLayoutBounds()
+            val ok = DeveloperOptionsManager.setLayoutBounds(next)
+            qsTile?.apply {
+                state = if (ok && next) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                updateTile()
+            }
+        }
+    }
+}
+
+class GridOverlayTileService : TileService() {
+    override fun onStartListening() {
+        qsTile?.apply {
+            state = if (DesignOverlayService.isRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        if (DesignOverlayService.isRunning) {
+            DesignOverlayService.stop(this)
+            qsTile?.apply {
+                state = Tile.STATE_INACTIVE
+                updateTile()
+            }
+        } else if (android.provider.Settings.canDrawOverlays(this)) {
+            DesignOverlayService.start(this)
+            qsTile?.apply {
+                state = Tile.STATE_ACTIVE
+                updateTile()
+            }
+        }
+    }
+}

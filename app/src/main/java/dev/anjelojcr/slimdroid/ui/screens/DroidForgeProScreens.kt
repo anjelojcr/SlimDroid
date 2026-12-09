@@ -28,7 +28,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
@@ -36,21 +40,26 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -100,6 +109,9 @@ import dev.anjelojcr.slimdroid.tools.AppDeepInspection
 import dev.anjelojcr.slimdroid.tools.AppDeepInspectorManager
 import dev.anjelojcr.slimdroid.tools.AppFirewallManager
 import dev.anjelojcr.slimdroid.tools.AutoStartAppEntry
+import dev.anjelojcr.slimdroid.tools.BinaryAxmlDecoder
+import dev.anjelojcr.slimdroid.tools.DexExplorationResult
+import dev.anjelojcr.slimdroid.tools.DexExplorer
 import dev.anjelojcr.slimdroid.tools.FirewallAppEntry
 import dev.anjelojcr.slimdroid.tools.HardwareSensorInfo
 import dev.anjelojcr.slimdroid.tools.HeavyFileEntry
@@ -110,6 +122,7 @@ import dev.anjelojcr.slimdroid.tools.LogcatManager
 import dev.anjelojcr.slimdroid.tools.StorageAnalyzerManager
 import dev.anjelojcr.slimdroid.tools.StorageDeepReport
 import dev.anjelojcr.slimdroid.tools.UiHierarchyNode
+import kotlin.math.roundToInt
 import dev.anjelojcr.slimdroid.ui.ToolRoute
 import dev.anjelojcr.slimdroid.ui.components.AppIconView
 import dev.anjelojcr.slimdroid.ui.components.AppPickerDialog
@@ -405,7 +418,7 @@ fun StorageAnalyzerScreen() {
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             ToolIconBadge(
-                                icon = if (file.isApk) Icons.Filled.Android else Icons.Filled.InsertDriveFile,
+                                icon = if (file.isApk) Icons.Filled.Android else Icons.AutoMirrored.Filled.InsertDriveFile,
                                 accent = if (file.isApk) CategoryAccents.Apk else cs.primary,
                                 size = 38.dp,
                                 iconSize = 19.dp
@@ -1124,7 +1137,7 @@ fun AppDeepInspectorScreen(initialPackage: String? = null) {
     val scope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
 
-    var activeTab by remember { mutableIntStateOf(0) } // 0=App Inspector, 1=Hardware Sensors
+    var activeTab by remember { mutableIntStateOf(0) } // 0=Inspector, 1=Manifest XML, 2=DEX & Strings, 3=Sensors
     var showPicker by remember { mutableStateOf(false) }
     var selectedPkg by remember { mutableStateOf(initialPackage ?: context.packageName) }
     var inspection by remember { mutableStateOf<AppDeepInspection?>(null) }
@@ -1133,14 +1146,37 @@ fun AppDeepInspectorScreen(initialPackage: String? = null) {
     var compSearch by remember { mutableStateOf("") }
     var sensors by remember { mutableStateOf<List<HardwareSensorInfo>>(emptyList()) }
 
+    // Binary AXML Decoded Manifest state
+    var manifestXml by remember { mutableStateOf<String?>(null) }
+    var loadingManifest by remember { mutableStateOf(false) }
+    var manifestSearch by remember { mutableStateOf("") }
+
+    // DEX Explorer state
+    var dexResult by remember { mutableStateOf<DexExplorationResult?>(null) }
+    var loadingDex by remember { mutableStateOf(false) }
+    var skipCommonLibs by remember { mutableStateOf(true) }
+    var dexSubTab by remember { mutableIntStateOf(0) } // 0=Classes, 1=Strings/URLs, 2=Assets
+    var dexSearch by remember { mutableStateOf("") }
+
     LaunchedEffect(selectedPkg) {
         loading = true
+        manifestXml = null
+        dexResult = null
         inspection = withContext(Dispatchers.IO) { AppDeepInspectorManager.inspectPackage(context, selectedPkg) }
         loading = false
     }
 
-    LaunchedEffect(activeTab) {
-        if (activeTab == 1 && sensors.isEmpty()) {
+    LaunchedEffect(activeTab, inspection?.apkPath) {
+        val apkPath = inspection?.apkPath.orEmpty()
+        if (activeTab == 1 && manifestXml == null && apkPath.isNotBlank()) {
+            loadingManifest = true
+            manifestXml = withContext(Dispatchers.IO) { BinaryAxmlDecoder.decodeFromApk(apkPath) }
+            loadingManifest = false
+        } else if (activeTab == 2 && dexResult == null && apkPath.isNotBlank()) {
+            loadingDex = true
+            dexResult = withContext(Dispatchers.IO) { DexExplorer.inspectApk(apkPath, skipCommonLibs = skipCommonLibs) }
+            loadingDex = false
+        } else if (activeTab == 3 && sensors.isEmpty()) {
             sensors = withContext(Dispatchers.IO) { AppDeepInspectorManager.listHardwareSensors(context) }
         }
     }
@@ -1152,25 +1188,37 @@ fun AppDeepInspectorScreen(initialPackage: String? = null) {
     ) {
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
                     selected = activeTab == 0,
                     onClick = { activeTab = 0 },
                     leadingIcon = { Icon(Icons.Filled.Apps, null, modifier = Modifier.size(16.dp)) },
-                    label = { Text(tr("Inspector APK/Manifest", "App / Manifest Inspector"), maxLines = 1, softWrap = false) }
+                    label = { Text(tr("Info y Firma", "Info & Cert"), maxLines = 1, softWrap = false) }
                 )
                 FilterChip(
                     selected = activeTab == 1,
                     onClick = { activeTab = 1 },
+                    leadingIcon = { Icon(Icons.Filled.Code, null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("Manifest XML", maxLines = 1, softWrap = false) }
+                )
+                FilterChip(
+                    selected = activeTab == 2,
+                    onClick = { activeTab = 2 },
+                    leadingIcon = { Icon(Icons.Filled.Layers, null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("DEX / Clases", maxLines = 1, softWrap = false) }
+                )
+                FilterChip(
+                    selected = activeTab == 3,
+                    onClick = { activeTab = 3 },
                     leadingIcon = { Icon(Icons.Filled.Sensors, null, modifier = Modifier.size(16.dp)) },
                     label = { Text(tr("Sensores", "Sensors"), maxLines = 1, softWrap = false) }
                 )
             }
         }
 
-        if (activeTab == 1) {
+        if (activeTab == 3) {
             item {
                 StitchHeroContainer(accent = CategoryAccents.Device) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1196,10 +1244,11 @@ fun AppDeepInspectorScreen(initialPackage: String? = null) {
                 }
             }
         } else {
+            // App Selector Hero Header (shared across Info, Manifest XML & DEX tabs)
             item {
                 val info = inspection
                 StitchHeroContainer(accent = CategoryAccents.SystemUi) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1241,134 +1290,332 @@ fun AppDeepInspectorScreen(initialPackage: String? = null) {
                                 StatusPill("UID ${info.uid}", StatusTone.ACTIVE)
                                 StatusPill("SDK ${info.minSdk}–${info.targetSdk}", StatusTone.INFO)
                                 StatusPill(Formatter.formatShortFileSize(context, info.apkSizeBytes), StatusTone.WARNING)
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF0A101B),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("SHA-256", style = MaterialTheme.typography.labelSmall, color = cs.primary, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        text = info.sha256Cert,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = Color(0xFFE2E8F0)
-                                    )
-                                    Text(
-                                        text = "APK: ${info.apkPath}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = Color(0xFF94A3B8),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        copyText(context, "DroidForge Manifest", AppDeepInspectorManager.buildManifestReport(info))
-                                    },
-                                    shape = RoundedCornerShape(999.dp),
-                                    modifier = Modifier.weight(1f).height(42.dp)
-                                ) {
-                                    Icon(Icons.Filled.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(tr("Copiar reporte", "Copy Report"), maxLines = 1, softWrap = false)
-                                }
-                                if (info.nativeLibs.isNotEmpty()) {
-                                    Button(
-                                        onClick = {
-                                            scope.launch {
-                                                val path = withContext(Dispatchers.IO) { AppDeepInspectorManager.extractNativeLibs(info) }
-                                                Toast.makeText(
-                                                    context,
-                                                    if (path != null) AppLocaleManager.tr(context, "Librerías .so extraídas en:\n$path", "Extracted .so libs to:\n$path")
-                                                    else AppLocaleManager.tr(context, "Error extrayendo librerías .so", "Failed extracting .so libs"),
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(999.dp),
-                                        modifier = Modifier.weight(1f).height(42.dp)
-                                    ) {
-                                        Icon(Icons.Filled.Download, null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("${tr("Extraer .so", "Pull .so")} (${info.nativeLibs.size})", maxLines = 1, softWrap = false)
-                                    }
-                                }
+                                StatusPill(
+                                    label = if (info.packer.isPacked) "Packer: ${info.packer.packerName}" else tr("Sin Packer", "Unpacked"),
+                                    tone = if (info.packer.isPacked) StatusTone.DANGER else StatusTone.ACTIVE
+                                )
                             }
                         }
                     }
                 }
             }
 
-            val info = inspection
-            if (info != null) {
-                item {
-                    val tabs = listOf(
-                        "${tr("Permisos", "Permissions")} (${info.permissions.size})",
-                        "Activities (${info.activities.size})",
-                        "Services (${info.services.size})",
-                        "Receivers (${info.receivers.size})",
-                        "Providers (${info.providers.size})",
-                        "Libs .so (${info.nativeLibs.size})"
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        tabs.forEachIndexed { idx, label ->
-                            FilterChip(
-                                selected = section == idx,
-                                onClick = { section = idx },
-                                label = { Text(label, maxLines = 1, softWrap = false) }
-                            )
+            if (activeTab == 1) {
+                // Real Decoded Binary AXML AndroidManifest.xml Viewer
+                if (loadingManifest) {
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else {
+                    val xml = manifestXml.orEmpty()
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(
+                                onClick = { copyText(context, "AndroidManifest.xml", xml) },
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.weight(1f).height(40.dp)
+                            ) {
+                                Icon(Icons.Filled.ContentCopy, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(tr("Copiar XML", "Copy XML"), maxLines = 1, softWrap = false)
+                            }
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            BinaryAxmlDecoder.exportToDownloads(selectedPkg, xml)
+                                        }
+                                        Toast.makeText(
+                                            context,
+                                            if (saved != null) AppLocaleManager.tr(context, "Guardado en:\n$saved", "Saved to:\n$saved")
+                                            else AppLocaleManager.tr(context, "Error guardando XML", "Failed saving XML"),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.weight(1f).height(40.dp)
+                            ) {
+                                Icon(Icons.Filled.SaveAlt, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(tr("Guardar XML", "Save XML"), maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                    item {
+                        OutlinedTextField(
+                            value = manifestSearch,
+                            onValueChange = { manifestSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            placeholder = { Text(tr("Buscar etiqueta o atributo en AndroidManifest.xml…", "Search tag or attribute in AndroidManifest.xml…")) },
+                            leadingIcon = { Icon(Icons.Filled.Search, null) }
+                        )
+                    }
+                    val xmlLines = xml.lines().let { all ->
+                        val q = manifestSearch.trim()
+                        if (q.isBlank()) all.take(450)
+                        else all.filter { it.contains(q, ignoreCase = true) }.take(450)
+                    }
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFF0A101B),
+                            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "${xmlLines.size} ${tr("líneas decodificadas (AXML binario nativo)", "decoded lines (native binary AXML)")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = xmlLines.joinToString("\n").ifBlank { tr("Sin resultados", "No matches") },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = Color(0xFFE2E8F0)
+                                )
+                            }
                         }
                     }
                 }
-
+            } else if (activeTab == 2) {
+                // On-Device DEX Class, Interesting Strings & Assets Explorer
+                item {
+                    StitchCardSurface {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(tr("Omitir librerías SDK comunes", "Skip Common SDK Libraries"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(tr("Filtra androidx, google, kotlin, okhttp para mostrar el código propio", "Filters androidx, google, kotlin & okhttp"), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                                }
+                                ForgeSwitch(
+                                    checked = skipCommonLibs,
+                                    onCheckedChange = { skip ->
+                                        skipCommonLibs = skip
+                                        val apkPath = inspection?.apkPath.orEmpty()
+                                        if (apkPath.isNotBlank()) {
+                                            scope.launch {
+                                                loadingDex = true
+                                                dexResult = withContext(Dispatchers.IO) {
+                                                    DexExplorer.inspectApk(apkPath, skipCommonLibs = skip)
+                                                }
+                                                loadingDex = false
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                            dexResult?.let { res ->
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    StatusPill("${res.dexFilesCount} DEX", StatusTone.INFO)
+                                    StatusPill("${res.totalClasses} ${tr("clases totales", "total classes")}", StatusTone.ACTIVE)
+                                    StatusPill("${res.interestingStrings.size} URLs/Strings", StatusTone.WARNING)
+                                    StatusPill("${res.assetEntries.size} Assets", StatusTone.INFO)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = dexSubTab == 0, onClick = { dexSubTab = 0 }, label = { Text("${tr("Clases", "Classes")} (${dexResult?.filteredClasses?.size ?: 0})") })
+                                FilterChip(selected = dexSubTab == 1, onClick = { dexSubTab = 1 }, label = { Text("Strings/URLs (${dexResult?.interestingStrings?.size ?: 0})") })
+                                FilterChip(selected = dexSubTab == 2, onClick = { dexSubTab = 2 }, label = { Text("Assets (${dexResult?.assetEntries?.size ?: 0})") })
+                            }
+                        }
+                    }
+                }
                 item {
                     OutlinedTextField(
-                        value = compSearch,
-                        onValueChange = { compSearch = it },
+                        value = dexSearch,
+                        onValueChange = { dexSearch = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
-                        placeholder = { Text(tr("Buscar en Manifest / componentes…", "Search Manifest / components…")) },
+                        placeholder = { Text(tr("Buscar clase DEX, URL, endpoint o asset…", "Search DEX class, URL, endpoint or asset…")) },
                         leadingIcon = { Icon(Icons.Filled.Search, null) }
                     )
                 }
+                if (loadingDex) {
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else {
+                    val dexList = when (dexSubTab) {
+                        0 -> dexResult?.filteredClasses.orEmpty()
+                        1 -> dexResult?.interestingStrings.orEmpty()
+                        else -> dexResult?.assetEntries.orEmpty()
+                    }.filter { dexSearch.isBlank() || it.contains(dexSearch.trim(), ignoreCase = true) }
 
-                val activeList = when (section) {
-                    0 -> info.permissions
-                    1 -> info.activities
-                    2 -> info.services
-                    3 -> info.receivers
-                    4 -> info.providers
-                    else -> info.nativeLibs
-                }.filter { compSearch.isBlank() || it.contains(compSearch.trim(), ignoreCase = true) }
+                    items(dexList) { entry ->
+                        StitchCardSurface(onClick = { copyText(context, "DEX", entry) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = entry,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                Icon(Icons.Filled.ContentCopy, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Tab 0: Full X.509 Certificate, Packer Evidence, Actions & Component Lists
+                val info = inspection
+                if (info != null) {
+                    item {
+                        StitchCardSurface {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFF0A101B),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(tr("Certificado X.509 y Hashes", "X.509 Certificate & Hashes"), style = MaterialTheme.typography.labelSmall, color = cs.primary, fontWeight = FontWeight.Bold)
+                                        Text("SHA-256: ${info.sha256Cert}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFFE2E8F0))
+                                        info.certDetails?.let { c ->
+                                            Text("SHA-1: ${c.sha1}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFFCBD5E1))
+                                            Text("MD5 Cert: ${c.md5}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFFCBD5E1))
+                                            Text("Owner: ${c.subject}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFF94A3B8))
+                                            Text("Alg: ${c.sigAlgName} · ${c.publicKeyType} ${c.publicKeyBits}-bit", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFF94A3B8))
+                                            Text("Valid: ${c.validFrom} → ${c.validUntil}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFF94A3B8))
+                                        }
+                                        Text("APK MD5: ${info.apkMd5}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFF38BDF8))
+                                        if (info.applicationClass.isNotBlank()) {
+                                            Text("Application: ${info.applicationClass}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFF94A3B8))
+                                        }
+                                        if (info.packer.isPacked) {
+                                            Text("Packer: ${info.packer.packerName} (${info.packer.evidence.joinToString(", ")})", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFFF87171))
+                                        }
+                                        Text(
+                                            text = "APK: ${info.apkPath}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = Color(0xFF94A3B8),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
 
-                items(activeList) { itemName ->
-                    StitchCardSurface(onClick = { copyText(context, "Component", itemName) }) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            copyText(context, "DroidForge Manifest", AppDeepInspectorManager.buildManifestReport(info))
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        modifier = Modifier.weight(1f).height(42.dp)
+                                    ) {
+                                        Icon(Icons.Filled.ContentCopy, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(tr("Copiar reporte", "Copy Report"), maxLines = 1, softWrap = false)
+                                    }
+                                    if (info.nativeLibs.isNotEmpty()) {
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    val path = withContext(Dispatchers.IO) { AppDeepInspectorManager.extractNativeLibs(info) }
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (path != null) AppLocaleManager.tr(context, "Librerías .so extraídas en:\n$path", "Extracted .so libs to:\n$path")
+                                                        else AppLocaleManager.tr(context, "Error extrayendo librerías .so", "Failed extracting .so libs"),
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(999.dp),
+                                            modifier = Modifier.weight(1f).height(42.dp)
+                                        ) {
+                                            Icon(Icons.Filled.Download, null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("${tr("Extraer .so", "Pull .so")} (${info.nativeLibs.size})", maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        val tabs = listOf(
+                            "${tr("Permisos", "Permissions")} (${info.permissions.size})",
+                            "Activities (${info.activities.size})",
+                            "Services (${info.services.size})",
+                            "Receivers (${info.receivers.size})",
+                            "Providers (${info.providers.size})",
+                            "Libs .so (${info.nativeLibs.size})"
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = itemName,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
-                            )
-                            Icon(Icons.Filled.ContentCopy, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                            tabs.forEachIndexed { idx, label ->
+                                FilterChip(
+                                    selected = section == idx,
+                                    onClick = { section = idx },
+                                    label = { Text(label, maxLines = 1, softWrap = false) }
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = compSearch,
+                            onValueChange = { compSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            placeholder = { Text(tr("Buscar en componentes…", "Search components…")) },
+                            leadingIcon = { Icon(Icons.Filled.Search, null) }
+                        )
+                    }
+
+                    val activeList = when (section) {
+                        0 -> info.permissions
+                        1 -> info.activities
+                        2 -> info.services
+                        3 -> info.receivers
+                        4 -> info.providers
+                        else -> info.nativeLibs
+                    }.filter { compSearch.isBlank() || it.contains(compSearch.trim(), ignoreCase = true) }
+
+                    items(activeList) { itemName ->
+                        StitchCardSurface(onClick = { copyText(context, "Component", itemName) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = itemName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                Icon(Icons.Filled.ContentCopy, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
@@ -1389,7 +1636,7 @@ fun AppDeepInspectorScreen(initialPackage: String? = null) {
 }
 
 // =========================================================================
-// 6. DevTools Pro-style UI Layout / Hierarchy Inspector Screen
+// 6. DevTools Pro-style UI Layout / Hierarchy Inspector Screen (with Visual Wireframe)
 // =========================================================================
 
 @Composable
@@ -1397,12 +1644,17 @@ fun LayoutInspectorScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
+    val dm = context.resources.displayMetrics
+    val density = dm.density
 
     var nodes by remember { mutableStateOf<List<UiHierarchyNode>>(emptyList()) }
+    var rawXml by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var capturing by remember { mutableStateOf(false) }
     var countdown by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
+    var selectedIdx by remember { mutableIntStateOf(-1) }
+    var showWireframe by remember { mutableStateOf(true) }
 
     fun capture(delaySec: Int) {
         if (capturing) return
@@ -1416,9 +1668,11 @@ fun LayoutInspectorScreen() {
                 }
                 countdown = 0
             }
-            val (parsed, err) = withContext(Dispatchers.IO) { LayoutInspectorManager.captureCurrentHierarchy() }
-            nodes = parsed
-            errorMsg = err.takeIf { it.isNotBlank() }
+            val result = withContext(Dispatchers.IO) { LayoutInspectorManager.captureCurrentHierarchyWithRaw() }
+            nodes = result.nodes
+            rawXml = result.rawXml
+            errorMsg = result.error.takeIf { it.isNotBlank() }
+            selectedIdx = if (result.nodes.isNotEmpty()) 0 else -1
             capturing = false
         }
     }
@@ -1433,6 +1687,9 @@ fun LayoutInspectorScreen() {
                 n.contentDesc.lowercase().contains(q)
         }
     }
+
+    val maxX = remember(nodes) { nodes.maxOfOrNull { it.rightPx }?.coerceAtLeast(dm.widthPixels) ?: dm.widthPixels }
+    val maxY = remember(nodes) { nodes.maxOfOrNull { it.bottomPx }?.coerceAtLeast(dm.heightPixels) ?: dm.heightPixels }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1452,8 +1709,8 @@ fun LayoutInspectorScreen() {
                             )
                             Text(
                                 text = tr(
-                                    "Captura la jerarquía real de vistas en pantalla (IDs, clases, bounds y tamaños en px) vía uiautomator.",
-                                    "Captures live on-screen View hierarchy (IDs, classes, bounds, px sizes) via uiautomator."
+                                    "Mapa interactivo de vistas, IDs, bounds en px/dp y exportación XML vía uiautomator.",
+                                    "Interactive View wireframe, IDs, px/dp bounds & XML export via uiautomator."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = cs.onSurfaceVariant
@@ -1493,8 +1750,161 @@ fun LayoutInspectorScreen() {
                         }
                     }
 
+                    if (rawXml.isNotBlank()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = showWireframe,
+                                onClick = { showWireframe = !showWireframe },
+                                label = { Text(tr("Mapa visual", "Wireframe"), maxLines = 1, softWrap = false) }
+                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    scope.launch {
+                                        val saved = withContext(Dispatchers.IO) { LayoutInspectorManager.exportLayoutXml(rawXml) }
+                                        Toast.makeText(
+                                            context,
+                                            if (saved != null) AppLocaleManager.tr(context, "XML guardado en:\n$saved", "XML saved to:\n$saved")
+                                            else AppLocaleManager.tr(context, "Error exportando XML", "Export failed"),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Icon(Icons.Filled.SaveAlt, null, Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(tr("Guardar XML", "Export XML"), maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+
                     errorMsg?.let { err ->
                         Text(err, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                    }
+                }
+            }
+        }
+
+        // Interactive Wireframe Preview Canvas (tap any box to pick smallest enclosing view)
+        if (nodes.isNotEmpty() && showWireframe) {
+            item {
+                StitchCardSurface {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(tr("Toca cualquier elemento en el mapa", "Tap any element on wireframe"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                IconButton(
+                                    onClick = { if (nodes.isNotEmpty()) selectedIdx = (selectedIdx - 1).coerceAtLeast(0) },
+                                    modifier = Modifier.size(32.dp)
+                                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null) }
+                                IconButton(
+                                    onClick = { if (nodes.isNotEmpty()) selectedIdx = (selectedIdx + 1).coerceAtMost(nodes.lastIndex) },
+                                    modifier = Modifier.size(32.dp)
+                                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(290.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF0A101B)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val selectedNode = nodes.getOrNull(selectedIdx)
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp)
+                                    .pointerInput(nodes, maxX, maxY) {
+                                        detectTapGestures { offset ->
+                                            val scale = minOf(size.width / maxX.toFloat(), size.height / maxY.toFloat())
+                                            val ox = (size.width - maxX * scale) * 0.5f
+                                            val oy = (size.height - maxY * scale) * 0.5f
+                                            val sx = (offset.x - ox) / scale
+                                            val sy = (offset.y - oy) / scale
+                                            val hitIdx = nodes.withIndex()
+                                                .filter { (_, n) ->
+                                                    n.widthPx > 0 && n.heightPx > 0 &&
+                                                        sx >= n.leftPx && sx <= n.rightPx &&
+                                                        sy >= n.topPx && sy <= n.bottomPx
+                                                }
+                                                .minByOrNull { (_, n) -> n.widthPx.toLong() * n.heightPx.toLong() }
+                                                ?.index
+                                            if (hitIdx != null) selectedIdx = hitIdx
+                                        }
+                                    }
+                            ) {
+                                val scale = minOf(size.width / maxX.toFloat(), size.height / maxY.toFloat())
+                                val ox = (size.width - maxX * scale) * 0.5f
+                                val oy = (size.height - maxY * scale) * 0.5f
+
+                                // Screen outer frame
+                                drawRect(
+                                    color = Color(0xFF334155),
+                                    topLeft = Offset(ox, oy),
+                                    size = Size(maxX * scale, maxY * scale),
+                                    style = Stroke(width = 2f)
+                                )
+
+                                nodes.forEachIndexed { idx, n ->
+                                    if (n.widthPx <= 0 || n.heightPx <= 0) return@forEachIndexed
+                                    val isSel = idx == selectedIdx
+                                    drawRect(
+                                        color = if (isSel) Color(0xFF38BDF8) else Color(0x4560A5FA),
+                                        topLeft = Offset(ox + n.leftPx * scale, oy + n.topPx * scale),
+                                        size = Size(n.widthPx * scale, n.heightPx * scale),
+                                        style = Stroke(width = if (isSel) 3.5f else 1f)
+                                    )
+                                }
+                                if (selectedNode != null && selectedNode.widthPx > 0 && selectedNode.heightPx > 0) {
+                                    drawRect(
+                                        color = Color(0x3538BDF8),
+                                        topLeft = Offset(ox + selectedNode.leftPx * scale, oy + selectedNode.topPx * scale),
+                                        size = Size(selectedNode.widthPx * scale, selectedNode.heightPx * scale)
+                                    )
+                                }
+                            }
+                        }
+
+                        nodes.getOrNull(selectedIdx)?.let { sel ->
+                            val wDp = (sel.widthPx / density).roundToInt()
+                            val hDp = (sel.heightPx / density).roundToInt()
+                            Surface(
+                                onClick = {
+                                    val summary = "${sel.className} id=${sel.resourceId} ${sel.widthPx}x${sel.heightPx}px (${wDp}x${hDp}dp) bounds=${sel.bounds} text=\"${sel.text}\""
+                                    copyText(context, "Selected View", summary)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = cs.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("#${selectedIdx + 1}/${nodes.size} · ${sel.className}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.primary)
+                                        StatusPill("${wDp}×${hDp}dp (${sel.widthPx}×${sel.heightPx}px)", StatusTone.ACTIVE)
+                                    }
+                                    if (sel.resourceId.isNotBlank()) {
+                                        Text("id/${sel.resourceId}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = cs.tertiary)
+                                    }
+                                    if (sel.text.isNotBlank() || sel.contentDesc.isNotBlank()) {
+                                        Text(sel.text.ifBlank { sel.contentDesc }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    val flags = listOfNotNull(
+                                        if (sel.clickable) "clickable" else null,
+                                        if (sel.scrollable) "scrollable" else null,
+                                        if (sel.focusable) "focusable" else null,
+                                        if (sel.checkable) "checkable" else null,
+                                        if (sel.checked) "checked" else null,
+                                        if (!sel.enabled) "disabled" else null
+                                    ).joinToString(" · ").ifBlank { "view" }
+                                    Text("${sel.bounds} · $flags", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = cs.onSurfaceVariant)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1513,8 +1923,12 @@ fun LayoutInspectorScreen() {
                 )
             }
             items(filtered) { node ->
+                val wDp = (node.widthPx / density).roundToInt()
+                val hDp = (node.heightPx / density).roundToInt()
                 StitchCardSurface(onClick = {
-                    val summary = "${node.className} id=${node.resourceId} bounds=${node.bounds} (${node.widthPx}x${node.heightPx}px) text=\"${node.text}\""
+                    val idx = nodes.indexOf(node)
+                    if (idx >= 0) selectedIdx = idx
+                    val summary = "${node.className} id=${node.resourceId} bounds=${node.bounds} (${wDp}x${hDp}dp / ${node.widthPx}x${node.heightPx}px) text=\"${node.text}\""
                     copyText(context, "UI Node", summary)
                 }) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1532,7 +1946,7 @@ fun LayoutInspectorScreen() {
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            StatusPill("${node.widthPx}×${node.heightPx}px", StatusTone.INFO)
+                            StatusPill("${wDp}×${hDp}dp", StatusTone.INFO)
                         }
                         if (node.resourceId.isNotBlank()) {
                             Text(
@@ -1552,7 +1966,7 @@ fun LayoutInspectorScreen() {
                             )
                         }
                         Text(
-                            text = "${node.bounds} · ${if (node.clickable) "clickable" else "view"} · ${node.packageName}",
+                            text = "${node.bounds} · ${node.widthPx}×${node.heightPx}px · ${if (node.clickable) "clickable" else "view"} · ${node.packageName}",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = cs.onSurfaceVariant

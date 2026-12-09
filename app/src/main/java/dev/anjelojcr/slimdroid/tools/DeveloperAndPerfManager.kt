@@ -76,6 +76,9 @@ object DeveloperOptionsManager {
     private const val SHOW_TOUCHES_KEY = "show_touches"
     private const val ROTATION_SUGGESTIONS_KEY = "show_rotation_suggestions"
     private const val SAFE_VOLUME_STATE_KEY = "audio_safe_volume_state"
+    private const val STAY_AWAKE_KEY = "stay_on_while_plugged_in"
+    private const val STRICT_MODE_PROP = "persist.sys.strictmode.visual"
+    private const val FORCE_MSAA_PROP = "debug.egl.force_msaa"
 
     fun isAdbEnabled(context: Context): Boolean =
         SystemSettingsManager.readGlobalInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
@@ -169,6 +172,44 @@ object DeveloperOptionsManager {
         val ok = SystemSettingsManager.setProp(GPU_PROFILE_PROP, if (enabled) "visual_bars" else "false")
         pokeSystemProperties()
         return ok
+    }
+
+    fun isStayAwake(context: Context): Boolean =
+        SystemSettingsManager.readGlobalInt(context.contentResolver, STAY_AWAKE_KEY, 0) > 0
+
+    fun setStayAwake(context: Context, enabled: Boolean): Boolean =
+        SystemSettingsManager.writeGlobalInt(context, STAY_AWAKE_KEY, if (enabled) 7 else 0)
+
+    fun isStrictMode(): Boolean = SystemSettingsManager.getProp(STRICT_MODE_PROP) == "1"
+
+    fun setStrictMode(enabled: Boolean): Boolean {
+        val ok = SystemSettingsManager.setProp(STRICT_MODE_PROP, if (enabled) "1" else "")
+        pokeSystemProperties()
+        return ok
+    }
+
+    fun isForceMsaa(): Boolean = SystemSettingsManager.getProp(FORCE_MSAA_PROP) == "true"
+
+    fun setForceMsaa(enabled: Boolean): Boolean {
+        val ok = SystemSettingsManager.setProp(FORCE_MSAA_PROP, if (enabled) "true" else "false")
+        pokeSystemProperties()
+        return ok
+    }
+
+    fun openRunningServices(): Boolean {
+        return CommandExecutor.execute(
+            arrayOf(
+                "am", "start",
+                "-n", "com.android.settings/.SubSettings",
+                "-e", ":settings:show_fragment", "com.android.settings.applications.RunningServices"
+            )
+        ).isSuccess
+    }
+
+    fun openSystemUiTuner(): Boolean {
+        return CommandExecutor.execute(
+            arrayOf("am", "start", "-n", "com.android.systemui/.DemoMode")
+        ).isSuccess
     }
 
     fun isSensorsOff(context: Context): Boolean =
