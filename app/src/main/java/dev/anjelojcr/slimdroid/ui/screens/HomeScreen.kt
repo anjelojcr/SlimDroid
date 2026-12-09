@@ -1,10 +1,13 @@
 package dev.anjelojcr.slimdroid.ui.screens
 
 import android.os.Build
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,22 +26,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -66,10 +75,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AnimationPreset
@@ -85,7 +96,9 @@ import dev.anjelojcr.slimdroid.tools.GameModeController
 import dev.anjelojcr.slimdroid.tools.MemoryBooster
 import dev.anjelojcr.slimdroid.tools.RefreshRateManager
 import dev.anjelojcr.slimdroid.tools.RotationManager
+import dev.anjelojcr.slimdroid.tools.StorageAnalyzerManager
 import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
+import dev.anjelojcr.slimdroid.ui.ToolRoute
 import dev.anjelojcr.slimdroid.ui.components.MetricBadgeTile
 import dev.anjelojcr.slimdroid.ui.components.SectionHeader
 import dev.anjelojcr.slimdroid.ui.components.ToolIconBadge
@@ -99,7 +112,10 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeDashboardScreen(
-    onOpenRamAnalyzer: () -> Unit = {}
+    onOpenRamAnalyzer: () -> Unit = {},
+    onOpenStorageAnalyzer: () -> Unit = {},
+    onOpenBatteryTab: () -> Unit = {},
+    onOpenTool: (ToolRoute) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -122,12 +138,14 @@ fun HomeDashboardScreen(
 
     var metrics by remember { mutableStateOf(SystemMetricsReader.read(context)) }
     var batterySnap by remember { mutableStateOf(BatteryHealthManager.read(context)) }
+    var storageFreeTotal by remember { mutableStateOf(StorageAnalyzerManager.quickSummary()) }
     val activeHz = remember { RefreshRateManager.getActiveRate(context).toInt() }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             metrics = SystemMetricsReader.read(context)
             batterySnap = BatteryHealthManager.read(context)
+            storageFreeTotal = StorageAnalyzerManager.quickSummary()
         }
     }
 
@@ -163,76 +181,110 @@ fun HomeDashboardScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Hero Device Telemetry Banner
+        // Hero Device Telemetry Cockpit (Google Stitch Material 3 Expressive)
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                modifier = Modifier.fillMaxWidth()
+            val cs = MaterialTheme.colorScheme
+            val heroShape = RoundedCornerShape(24.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(heroShape)
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(cs.surfaceContainerHigh, cs.surfaceContainer, cs.surfaceContainerLow)
+                        )
+                    )
+                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.30f), heroShape)
+                    .padding(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(cs.primary)
+                                )
+                                Text(
+                                    text = tr("Estado del sistema", "System Status"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Text(
-                                text = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                text = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · ${metrics.cpuCoreCount} cores",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${metrics.cpuCoreCount} CPU cores",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                        IconButton(onClick = {
-                            scope.launch {
-                                metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
-                                batterySnap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) }
+                        Surface(
+                            onClick = {
+                                scope.launch {
+                                    metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
+                                    batterySnap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) }
+                                    storageFreeTotal = withContext(Dispatchers.IO) { StorageAnalyzerManager.quickSummary() }
+                                }
+                            },
+                            shape = CircleShape,
+                            color = cs.surfaceContainerHighest,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Refresh, contentDescription = tr("Actualizar", "Refresh"), tint = cs.primary, modifier = Modifier.size(19.dp))
                             }
-                        }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = tr("Actualizar", "Refresh"))
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         MetricBadgeTile(
-                            label = tr("RAM libre (ver apps)", "Free RAM (tap)"),
-                            value = "${metrics.availRamMb} MB",
+                            label = tr("RAM libre ›", "Free RAM ›"),
+                            value = "${String.format(Locale.US, "%.1f", metrics.availRamMb / 1024f)} / ${String.format(Locale.US, "%.0f", metrics.totalRamMb / 1024f)} GB",
                             icon = Icons.Filled.Memory,
-                            accent = CategoryAccents.Performance,
+                            accent = cs.primary,
                             onClick = onOpenRamAnalyzer,
                             modifier = Modifier.weight(1f)
                         )
                         MetricBadgeTile(
-                            label = tr("Batería", "Battery"),
-                            value = "${batterySnap.levelPct}% · ${String.format("%.0f°C", batterySnap.tempCelsius)}",
+                            label = tr("Batería ›", "Battery ›"),
+                            value = "${batterySnap.levelPct}% · ${String.format(Locale.US, "%.0f°C", batterySnap.tempCelsius)}",
                             icon = Icons.Filled.BatteryChargingFull,
                             accent = CategoryAccents.Battery,
+                            onClick = onOpenBatteryTab,
                             modifier = Modifier.weight(1f)
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        val freeStorageText = if (storageFreeTotal.first > 0L) {
+                            Formatter.formatShortFileSize(context, storageFreeTotal.first)
+                        } else "—"
                         MetricBadgeTile(
-                            label = tr("Refresco", "Refresh"),
-                            value = "$activeHz Hz",
-                            icon = Icons.Filled.Speed,
-                            accent = CategoryAccents.Connectivity,
+                            label = tr("Espacio libre ›", "Free Space ›"),
+                            value = freeStorageText,
+                            icon = Icons.Filled.Storage,
+                            accent = CategoryAccents.Automation,
+                            onClick = onOpenStorageAnalyzer,
                             modifier = Modifier.weight(1f)
                         )
                         MetricBadgeTile(
-                            label = tr("Ancho DPI", "DPI Width"),
-                            value = "${SystemSettingsManager.getCurrentSmallestWidthDp(context)} dp",
-                            icon = Icons.Filled.AspectRatio,
-                            accent = CategoryAccents.SystemUi,
+                            label = tr("Pantalla", "Display"),
+                            value = "$activeHz Hz · ${SystemSettingsManager.getCurrentSmallestWidthDp(context)} dp",
+                            icon = Icons.Filled.Speed,
+                            accent = CategoryAccents.Apps,
+                            onClick = { onOpenTool(ToolRoute.REFRESH_RATE) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -507,52 +559,79 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Display Density & Smallest Width Card
+        // Display Density & Smallest Width Card (Stitch M3 Expressive — clean numeric input + Apply)
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            val cs = MaterialTheme.colorScheme
+            val currentSw = SystemSettingsManager.getCurrentSmallestWidthDp(context)
+            val currentDpi = SystemSettingsManager.getCurrentDensityDpi(context)
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cs.surfaceContainer,
+                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.28f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val currentDpi = SystemSettingsManager.getCurrentDensityDpi(context)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SectionHeader(
-                            title = tr("Ancho de pantalla (DPI)", "Display Width (DPI)"),
+                            title = tr("Densidad de pantalla (DPI)", "Display Density (DPI)"),
                             subtitle = tr(
-                                "Actual: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi",
-                                "Current: ${SystemSettingsManager.getCurrentSmallestWidthDp(context)}dp · ${currentDpi}dpi"
+                                "Ancho más pequeño · ${currentDpi} dpi",
+                                "Smallest width · ${currentDpi} dpi"
                             ),
                             icon = Icons.Filled.AspectRatio,
                             accent = CategoryAccents.SystemUi,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { SystemSettingsManager.resetDensity() }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Densidad restablecida", "Display density reset")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = cs.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = "$currentSw dp",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
                             }
-                        }) {
-                            Icon(Icons.Filled.Refresh, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(tr("Reset", "Reset"))
+                            Surface(
+                                onClick = {
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) { SystemSettingsManager.resetDensity() }
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Densidad restablecida", "Display density reset")
+                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                shape = CircleShape,
+                                color = cs.surfaceContainerHigh,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Refresh, contentDescription = tr("Restablecer", "Reset"), tint = cs.primary, modifier = Modifier.size(17.dp))
+                                }
+                            }
                         }
                     }
 
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedTextField(
                             value = widthInput,
@@ -564,12 +643,17 @@ fun HomeDashboardScreen(
                                     }
                                 }
                             },
-                            label = { Text(tr("Ancho mínimo (320–1024 dp)", "Smallest Width (320–1024 dp)")) },
+                            label = { Text(tr("Escribe el DPI (320–1024)", "Enter DPI (320–1024)")) },
+                            suffix = { Text("dp", color = cs.onSurfaceVariant) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(16.dp),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         Button(
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                            modifier = Modifier.height(50.dp),
                             onClick = {
                                 val target = widthInput.toIntOrNull()
                                     ?.coerceIn(SystemSettingsManager.MIN_SMALLEST_WIDTH, SystemSettingsManager.MAX_SMALLEST_WIDTH)
@@ -585,48 +669,72 @@ fun HomeDashboardScreen(
                                 }
                             }
                         ) {
-                            Text(tr("Aplicar", "Apply"), maxLines = 1, softWrap = false)
+                            Text(
+                                text = tr("Aplicar", "Apply"),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
 
                     Slider(
-                        value = widthDp.toFloat(),
+                        value = widthDp.toFloat().coerceIn(320f, 720f),
                         onValueChange = {
                             widthDp = it.roundToInt()
                             widthInput = widthDp.toString()
                         },
                         valueRange = 320f..720f
                     )
+                }
+            }
+        }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        widthPresets.forEach { preset ->
-                            AssistChip(
-                                onClick = {
-                                    widthDp = preset.smallestWidthDp
-                                    widthInput = preset.smallestWidthDp.toString()
-                                    scope.launch {
-                                        val ok = withContext(Dispatchers.IO) {
-                                            SystemSettingsManager.applySmallestWidth(context, preset.smallestWidthDp)
-                                        }
-                                        Toast.makeText(
-                                            context,
-                                            if (ok) AppLocaleManager.tr(context, "Aplicado ${preset.name}", "Applied ${preset.name}")
-                                            else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                },
-                                label = { Text(preset.name) }
-                            )
-                        }
-                        AssistChip(
-                            onClick = { showSaveWidthDialog = true },
-                            label = { Text(tr("+ Guardar", "+ Save")) }
-                        )
-                    }
+        // Pro Quick Access Cards (DroidForge v4.0)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = tr("Accesos rápidos Pro", "Pro Quick Access"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ProQuickShortcutCard(
+                        title = tr("Firewall sin VPN", "No-VPN Firewall"),
+                        subtitle = tr("Reglas por paquete", "Per-app rules"),
+                        icon = Icons.Filled.Shield,
+                        accent = CategoryAccents.Connectivity,
+                        onClick = { onOpenTool(ToolRoute.APP_FIREWALL) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProQuickShortcutCard(
+                        title = tr("Autoarranque", "Auto-Start"),
+                        subtitle = tr("Control de inicio", "Boot control"),
+                        icon = Icons.Filled.PowerSettingsNew,
+                        accent = CategoryAccents.Device,
+                        onClick = { onOpenTool(ToolRoute.APP_AUTOSTART) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ProQuickShortcutCard(
+                        title = tr("Inspector APK", "APK Inspector"),
+                        subtitle = tr("Manifest, SHA & .so", "Manifest, SHA & .so"),
+                        icon = Icons.Filled.Apps,
+                        accent = CategoryAccents.SystemUi,
+                        onClick = { onOpenTool(ToolRoute.APP_DEEP_INSPECTOR) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProQuickShortcutCard(
+                        title = tr("Logcat en vivo", "Live Logcat"),
+                        subtitle = tr("Consola del sistema", "System log console"),
+                        icon = Icons.Filled.BugReport,
+                        accent = CategoryAccents.Performance,
+                        onClick = { onOpenTool(ToolRoute.LOGCAT_VIEWER) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -696,6 +804,47 @@ fun HomeDashboardScreen(
             },
             dismissButton = { TextButton(onClick = { showSaveWidthDialog = false }) { Text(tr("Cancelar", "Cancel")) } }
         )
+    }
+}
+
+@Composable
+private fun ProQuickShortcutCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ToolIconBadge(icon = icon, accent = accent, size = 38.dp, iconSize = 20.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SlimDroid</string>
+    <string name="app_name">DroidForge</string>
     <string name="app_subtitle">Caja de herramientas Android</string>
     <string name="tool_link_cleaner">Limpiador de enlaces</string>
 
@@ -73,7 +73,7 @@
     <string name="apps_count_format">%1$d de %2$d apps</string>
 
     <!-- Tarjetas de resumen y catálogo -->
-    <string name="summary_changed_title">%1$d app(s) modificada(s) por SlimDroid</string>
+    <string name="summary_changed_title">%1$d app(s) modificada(s) por DroidForge</string>
     <string name="summary_changed_subtitle">Las apps desactivadas o eliminadas se pueden restaurar en un toque.</string>
     <string name="list_card_title">Catálogo Universal Android Debloater (UAD-ng)</string>
     <string name="list_card_ready">%1$d paquetes indexados · Actualizado %2$s</string>
@@ -92,7 +92,7 @@
     <string name="detail_type_user">App de usuario (no restaurable sin respaldo APK)</string>
     <string name="detail_protected_note">Protegida por reglas de seguridad (UID de sistema, flag persistente, launcher/teclado/teléfono/SMS activo o riesgo Peligroso). Acciones bloqueadas.</string>
     <string name="detail_no_description">No hay descripción de UAD-ng disponible para este paquete.</string>
-    <string name="detail_changed_note">Modificada previamente por SlimDroid.</string>
+    <string name="detail_changed_note">Modificada previamente por DroidForge.</string>
 
     <!-- Diálogos de confirmación -->
     <string name="confirm_disable_title_single">¿Desactivar %1$s?</string>
@@ -104,18 +104,18 @@
     <string name="confirm_unsafe_warning">Advertencia: La selección incluye paquetes marcados como PELIGROSOS. Quitarlos puede causar inestabilidad.</string>
     <string name="confirm_unrestorable_warning">Advertencia: La selección incluye apps de usuario que no se pueden restaurar con install-existing. Haz un respaldo del APK primero si la necesitas.</string>
     <string name="confirm_restore_all_title">¿Restaurar todas las apps modificadas?</string>
-    <string name="confirm_restore_all_message">Se ejecutará install-existing y pm enable para los %1$d paquete(s) registrados por SlimDroid.</string>
+    <string name="confirm_restore_all_message">Se ejecutará install-existing y pm enable para los %1$d paquete(s) registrados por DroidForge.</string>
 
     <!-- Configuración / Acceso privilegiado -->
     <string name="setup_title">Acceso Shell Privilegiado</string>
-    <string name="setup_subtitle">SlimDroid ejecuta comandos de gestión de paquetes mediante Shizuku (ADB o Root), Root directo (su) o genera comandos ADB para PC.</string>
+    <string name="setup_subtitle">DroidForge ejecuta comandos de gestión de paquetes mediante Shizuku (ADB o Root), Root directo (su) o genera comandos ADB para PC.</string>
     <string name="setup_backend_label">Motor de ejecución</string>
     <string name="setup_shizuku_status">Estado de Shizuku</string>
     <string name="setup_root_status">Estado de Root directo (su)</string>
     <string name="setup_stage_ready">Listo — El acceso shell privilegiado está activo.</string>
     <string name="setup_stage_not_installed">Shizuku no está instalado.</string>
     <string name="setup_stage_not_running">Shizuku está instalado pero no activo. Inícialo por Depuración inalámbrica o Root.</string>
-    <string name="setup_stage_not_authorized">Shizuku está activo. Concede el permiso a SlimDroid.</string>
+    <string name="setup_stage_not_authorized">Shizuku está activo. Concede el permiso a DroidForge.</string>
     <string name="setup_root_available">Binario Root (su) concedido y listo.</string>
     <string name="setup_root_unavailable">Root directo (su) no disponible o denegado.</string>
     <string name="setup_btn_request_shizuku">Autorizar Shizuku</string>
@@ -126,7 +126,7 @@
     <string name="setup_btn_dev_options">Opciones de desarrollador</string>
     <string name="setup_btn_test_root">Comprobar Root (su)</string>
     <string name="setup_adb_section_title">Modo ADB por PC (Sin Shizuku / Sin Root)</string>
-    <string name="setup_adb_section_body">Conecta el teléfono a una PC con Depuración USB activa y ejecuta cualquier comando adb shell generado por SlimDroid.</string>
+    <string name="setup_adb_section_body">Conecta el teléfono a una PC con Depuración USB activa y ejecuta cualquier comando adb shell generado por DroidForge.</string>
     <string name="setup_banner_title">Acceso privilegiado requerido para ejecutar en el dispositivo</string>
     <string name="setup_banner_body">Activa Shizuku o Root (su) para cargar paquetes ocultos/eliminados y aplicar cambios directo en el teléfono, o navega tus apps y copia comandos ADB para PC.</string>
     <string name="setup_banner_button">Configurar acceso</string>
@@ -163,7 +163,7 @@
     <!-- Actualizador integrado -->
     <string name="action_check_updates">Buscar actualizaciones</string>
     <string name="updater_title">Actualizaciones de la app</string>
-    <string name="updater_card_subtitle">Comprueba GitHub Releases y descarga e instala nuevas versiones directo desde SlimDroid.</string>
+    <string name="updater_card_subtitle">Comprueba GitHub Releases y descarga e instala nuevas versiones directo desde DroidForge.</string>
     <string name="updater_current_version">Versión instalada: v%1$s</string>
     <string name="updater_new_version_available">Actualización disponible: %1$s</string>
     <string name="updater_up_to_date">Ya tienes la última versión (v%1$s).</string>
@@ -179,7 +179,7 @@
     <string name="updater_installing_silent">Instalando en silencio con Shizuku/Root…</string>
     <string name="updater_error_prefix">Error al comprobar actualizaciones: %1$s</string>
     <string name="updater_download_failed">No se pudo descargar o verificar el archivo APK.</string>
-    <string name="updater_allow_unknown_sources">Permite a SlimDroid instalar apps desconocidas y vuelve a tocar Instalar.</string>
+    <string name="updater_allow_unknown_sources">Permite a DroidForge instalar apps desconocidas y vuelve a tocar Instalar.</string>
     <string name="updater_silent_failed">La instalación silenciosa falló. Abriendo instalador de Android…</string>
     <string name="updater_silent_success">Actualización instalada correctamente.</string>
     <string name="updater_installer_error">No se pudo abrir el instalador de paquetes de Android.</string>

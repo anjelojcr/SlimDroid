@@ -18,8 +18,27 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 object DebloatManager {
-    private const val USER = "0"
+    private const val DEFAULT_USER = "0"
     private const val ICON_CACHE_SIZE = 150
+    private const val CACHE_TTL_MS = 45_000L
+
+    data class AndroidUserInfo(
+        val id: String,
+        val name: String
+    )
+
+    internal data class BatchedPackageListing(
+        val packagePaths: Map<String, String>,
+        val installed: Set<String>,
+        val disabled: Set<String>,
+        val system: Set<String>
+    )
+
+    private data class CachedAppsEntry(
+        val apps: List<DebloatAppInfo>,
+        val loadedAtMs: Long,
+        val privileged: Boolean
+    )
 
     private data class ArchiveMeta(
         val label: String?,
@@ -45,33 +64,78 @@ object DebloatManager {
     )
 
     private val archiveMetaCache = ConcurrentHashMap<String, ArchiveMeta>()
+    private val appsCache = ConcurrentHashMap<String, CachedAppsEntry>()
 
     @Volatile
     private var archiveMetaLocales: String? = null
 
-    fun loadApps(context: Context): List<DebloatAppInfo> {
+    fun invalidateCache() {
+        appsCache.clear()
+    }
+
+    fun listUsers(): List<AndroidUserInfo> {
+        val fallback = listOf(AndroidUserInfo("0", "Principal"))
+        if (!CommandExecutor.hasPrivilegedAccess(probeRoot = false)) return fallback
+        val res = CommandExecutor.execute(arrayOf("pm", "list", "users"))
+        if (!res.isSuccess || res.output.isBlank()) return fallback
+        return parseUsersOutput(res.output).ifEmpty { fallback }
+    }
+
+    internal fun parseUsersOutput(raw: String): List<AndroidUserInfo> {
+        val regex = Regex("""UserInfo\{(\d+):([^:}]+):""")
+        val users = mutableListOf<AndroidUserInfo>()
+        for (line in raw.lineSequence()) {
+            val match = regex.find(line) ?: continue
+            val id = match.groupValues[1].trim()
+            val name = match.groupValues[2].trim().ifBlank { "User $id" }
+            if (users.none { it.id == id }) {
+                users.add(AndroidUserInfo(id, name))
+            }
+        }
+        return users.sortedBy { it.id.toIntOrNull() ?: Int.MAX_VALUE }
+    }
+
+    fun loadApps(
+        context: Context,
+        userId: String = DEFAULT_USER,
+        forceRefresh: Boolean = false
+    ): List<DebloatAppInfo> {
         val locales = context.resources.configuration.locales.toLanguageTags()
         if (locales != archiveMetaLocales) {
             archiveMetaCache.clear()
+            appsCache.clear()
             archiveMetaLocales = locales
         }
 
         val privileged = CommandExecutor.hasPrivilegedAccess(probeRoot = true)
-        return if (privileged) {
-            loadAppsPrivileged(context)
+        if (!forceRefresh) {
+            val cached = appsCache[userId]
+            if (cached != null &&
+                cached.privileged == privileged &&
+                (System.currentTimeMillis() - cached.loadedAtMs) < CACHE_TTL_MS
+            ) {
+                return cached.apps
+            }
+        }
+
+        val loaded = if (privileged) {
+            loadAppsPrivileged(context, userId)
         } else {
             loadAppsFallback(context)
         }
+        appsCache[userId] = CachedAppsEntry(loaded, System.currentTimeMillis(), privileged)
+        return loaded
     }
 
-    private fun loadAppsPrivileged(context: Context): List<DebloatAppInfo> {
-        val packagePaths = listPackagePaths()
-        val installed = listPackages(arrayOf("pm", "list", "packages", "--user", USER))
-        val disabled = listPackages(arrayOf("pm", "list", "packages", "-d", "--user", USER))
-        val system = listPackages(arrayOf("pm", "list", "packages", "-s", "-u", "--user", USER))
+    private fun loadAppsPrivileged(context: Context, userId: String): List<DebloatAppInfo> {
+        val batched = loadBatchedPackages(userId)
+        val packagePaths = batched.packagePaths
+        val installed = batched.installed
+        val disabled = batched.disabled
+        val system = batched.system
 
-        if (packagePaths.isEmpty() || installed.isEmpty() || system.isEmpty()) {
-            return loadAppsFallback(context)
+        if (packagePaths.isEmpty() || (installed.isEmpty() && userId == DEFAULT_USER)) {
+            return if (userId == DEFAULT_USER) loadAppsFallback(context) else emptyList()
         }
 
         val protectedPkgs = DebloatProtection.protectedPackages(context)
@@ -88,7 +152,7 @@ object DebloatManager {
             protectedPkgs = protectedPkgs
         )
 
-        val allPackages = (packagePaths.keys + stored.keys)
+        val allPackages = (packagePaths.keys + if (userId == DEFAULT_USER) stored.keys else emptySet())
             .filter { it != context.packageName }
 
         return allPackages.map { pkg ->
@@ -100,6 +164,66 @@ object DebloatManager {
                 fromArchive(context, pkg, apkPath, sources)
             }
         }.sortedBy { it.label.lowercase(Locale.ROOT) }
+    }
+
+    private fun loadBatchedPackages(userId: String): BatchedPackageListing {
+        val u = userId.filter { it.isDigit() }.ifBlank { DEFAULT_USER }
+        val batchRes = CommandExecutor.executeBatch(
+            listOf(
+                arrayOf("echo", "===DF_PATHS==="),
+                arrayOf("pm", "list", "packages", "-f", "-u", "--user", u),
+                arrayOf("echo", "===DF_INSTALLED==="),
+                arrayOf("pm", "list", "packages", "--user", u),
+                arrayOf("echo", "===DF_DISABLED==="),
+                arrayOf("pm", "list", "packages", "-d", "--user", u),
+                arrayOf("echo", "===DF_SYSTEM==="),
+                arrayOf("pm", "list", "packages", "-s", "-u", "--user", u)
+            )
+        )
+        val parsed = parseBatchedPackageListing(batchRes.output)
+        if (parsed.packagePaths.isNotEmpty()) return parsed
+
+        // Individual fallback if a custom ROM shell rejects batched output
+        return BatchedPackageListing(
+            packagePaths = listPackagePaths(u),
+            installed = listPackages(arrayOf("pm", "list", "packages", "--user", u)),
+            disabled = listPackages(arrayOf("pm", "list", "packages", "-d", "--user", u)),
+            system = listPackages(arrayOf("pm", "list", "packages", "-s", "-u", "--user", u))
+        )
+    }
+
+    internal fun parseBatchedPackageListing(raw: String): BatchedPackageListing {
+        val paths = LinkedHashMap<String, String>()
+        val installed = HashSet<String>()
+        val disabled = HashSet<String>()
+        val system = HashSet<String>()
+
+        var section = ""
+        for (rawLine in raw.lineSequence()) {
+            val line = rawLine.trim()
+            when (line) {
+                "===DF_PATHS===" -> { section = "PATHS"; continue }
+                "===DF_INSTALLED===" -> { section = "INSTALLED"; continue }
+                "===DF_DISABLED===" -> { section = "DISABLED"; continue }
+                "===DF_SYSTEM===" -> { section = "SYSTEM"; continue }
+            }
+            if (!line.startsWith("package:")) continue
+            val body = line.removePrefix("package:")
+            when (section) {
+                "PATHS" -> {
+                    val eq = body.lastIndexOf('=')
+                    if (eq > 0 && eq < body.lastIndex) {
+                        val path = body.substring(0, eq).trim()
+                        val pkg = body.substring(eq + 1).trim()
+                        if (pkg.isNotEmpty() && path.isNotEmpty()) paths[pkg] = path
+                    }
+                }
+                "INSTALLED" -> body.trim().takeIf { it.isNotEmpty() }?.let { installed.add(it) }
+                "DISABLED" -> body.trim().takeIf { it.isNotEmpty() }?.let { disabled.add(it) }
+                "SYSTEM" -> body.trim().takeIf { it.isNotEmpty() }?.let { system.add(it) }
+            }
+        }
+        return BatchedPackageListing(paths, installed, disabled, system)
     }
 
     /**
@@ -154,10 +278,10 @@ object DebloatManager {
 
     fun changedPackageCount(context: Context): Int = DebloatStore(context).all().size
 
-    fun disable(context: Context, app: DebloatAppInfo): Boolean =
-        disableDetailed(context, app).isSuccess
+    fun disable(context: Context, app: DebloatAppInfo, userId: String = DEFAULT_USER): Boolean =
+        disableDetailed(context, app, userId).isSuccess
 
-    fun disableDetailed(context: Context, app: DebloatAppInfo): DebloatActionResult {
+    fun disableDetailed(context: Context, app: DebloatAppInfo, userId: String = DEFAULT_USER): DebloatActionResult {
         if (app.isProtected) {
             return DebloatActionResult(
                 packageName = app.packageName,
@@ -166,16 +290,18 @@ object DebloatManager {
                 detail = "Protected package — use Force Remove at your own risk"
             )
         }
-        CommandExecutor.execute(arrayOf("am", "force-stop", app.packageName))
-        val res = CommandExecutor.execute(arrayOf("pm", "disable-user", "--user", USER, app.packageName))
+        val u = userId.filter { it.isDigit() }.ifBlank { DEFAULT_USER }
+        CommandExecutor.execute(arrayOf("am", "force-stop", "--user", u, app.packageName))
+        val res = CommandExecutor.execute(arrayOf("pm", "disable-user", "--user", u, app.packageName))
         if (isPackageCommandSuccess(res.exitCode, res.output)) {
-            DebloatStore(context).record(app.packageName, app.label, removed = false)
+            if (u == DEFAULT_USER) DebloatStore(context).record(app.packageName, app.label, removed = false)
+            invalidateCache()
             dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
             return DebloatActionResult(
                 packageName = app.packageName,
                 label = app.label,
                 outcome = DebloatOutcome.DISABLED,
-                methodUsed = "pm disable-user"
+                methodUsed = "pm disable-user --user $u"
             )
         }
         return DebloatActionResult(
@@ -186,10 +312,10 @@ object DebloatManager {
         )
     }
 
-    fun remove(context: Context, app: DebloatAppInfo): Boolean =
-        removeDetailed(context, app).isSuccess
+    fun remove(context: Context, app: DebloatAppInfo, userId: String = DEFAULT_USER): Boolean =
+        removeDetailed(context, app, userId).isSuccess
 
-    fun removeDetailed(context: Context, app: DebloatAppInfo): DebloatActionResult {
+    fun removeDetailed(context: Context, app: DebloatAppInfo, userId: String = DEFAULT_USER): DebloatActionResult {
         if (app.isProtected) {
             return DebloatActionResult(
                 packageName = app.packageName,
@@ -198,15 +324,16 @@ object DebloatManager {
                 detail = "Protected package — use Force Remove at your own risk"
             )
         }
+        val u = userId.filter { it.isDigit() }.ifBlank { DEFAULT_USER }
         // Stop active processes first so foreground/bound services do not interfere with uninstall
-        CommandExecutor.execute(arrayOf("am", "force-stop", app.packageName))
+        CommandExecutor.execute(arrayOf("am", "force-stop", "--user", u, app.packageName))
 
         val attempts = buildList {
-            add("pm uninstall -k --user 0" to arrayOf("pm", "uninstall", "-k", "--user", USER, app.packageName))
-            add("pm uninstall --user 0" to arrayOf("pm", "uninstall", "--user", USER, app.packageName))
-            add("cmd package uninstall -k --user 0" to arrayOf("cmd", "package", "uninstall", "-k", "--user", USER, app.packageName))
-            add("cmd package uninstall --user 0" to arrayOf("cmd", "package", "uninstall", "--user", USER, app.packageName))
-            if (!app.isSystemApp) {
+            add("pm uninstall -k --user $u" to arrayOf("pm", "uninstall", "-k", "--user", u, app.packageName))
+            add("pm uninstall --user $u" to arrayOf("pm", "uninstall", "--user", u, app.packageName))
+            add("cmd package uninstall -k --user $u" to arrayOf("cmd", "package", "uninstall", "-k", "--user", u, app.packageName))
+            add("cmd package uninstall --user $u" to arrayOf("cmd", "package", "uninstall", "--user", u, app.packageName))
+            if (!app.isSystemApp && u == DEFAULT_USER) {
                 add("pm uninstall" to arrayOf("pm", "uninstall", app.packageName))
             }
         }
@@ -215,7 +342,8 @@ object DebloatManager {
         for ((label, cmd) in attempts) {
             val res = CommandExecutor.execute(cmd)
             if (isPackageCommandSuccess(res.exitCode, res.output)) {
-                DebloatStore(context).record(app.packageName, app.label, removed = true)
+                if (u == DEFAULT_USER) DebloatStore(context).record(app.packageName, app.label, removed = true)
+                invalidateCache()
                 dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
                 return DebloatActionResult(
                     packageName = app.packageName,
@@ -238,13 +366,14 @@ object DebloatManager {
 
     /**
      * Aggressive multi-stage removal for stubborn or OEM/protected packages (at user's own risk).
-     * Never removes hard-core bootloop packages (android, SystemUI, Settings, SlimDroid).
-     * Stage 1: Force-stop, clear data, strip updated-system-app patches, revoke background ops.
-     * Stage 2: Escalated uninstall commands (`cmd package uninstall`, `pm uninstall`).
-     * Stage 3: If the ROM hard-blocks `pm uninstall` (e.g. DELETE_FAILED_INTERNAL_ERROR),
-     *          neutralizes the app via `disable-user` + `disable` + `hide` + `suspend`.
+     * Never removes hard-core bootloop packages (android, SystemUI, Settings, DroidForge).
      */
-    fun forceRemoveDetailed(context: Context, app: DebloatAppInfo): DebloatActionResult {
+    fun forceRemoveDetailed(
+        context: Context,
+        app: DebloatAppInfo,
+        userId: String = DEFAULT_USER,
+        backupApkFirst: Boolean = false
+    ): DebloatActionResult {
         if (DebloatProtection.isHardCritical(app.packageName, context.packageName)) {
             return DebloatActionResult(
                 packageName = app.packageName,
@@ -254,35 +383,45 @@ object DebloatManager {
             )
         }
 
+        val u = userId.filter { it.isDigit() }.ifBlank { DEFAULT_USER }
         val pkg = app.packageName
+        val backupPath = if (backupApkFirst) exportApk(app, u) else null
+        val backupTag = if (backupPath != null) " (APK respaldado)" else ""
 
         // Stage 1: Kill processes, clear app data/caches, strip OEM/Play system updates, block background ops
-        CommandExecutor.execute(arrayOf("am", "force-stop", pkg))
-        CommandExecutor.execute(arrayOf("pm", "clear", "--user", USER, pkg))
-        CommandExecutor.execute(arrayOf("cmd", "package", "uninstall-system-updates", pkg))
-        CommandExecutor.execute(arrayOf("cmd", "appops", "set", pkg, "RUN_IN_BACKGROUND", "ignore"))
-        CommandExecutor.execute(arrayOf("cmd", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "ignore"))
+        CommandExecutor.executeBatch(
+            listOf(
+                arrayOf("am", "force-stop", "--user", u, pkg),
+                arrayOf("pm", "clear", "--user", u, pkg),
+                arrayOf("cmd", "package", "uninstall-system-updates", pkg),
+                arrayOf("cmd", "appops", "set", "--user", u, pkg, "RUN_IN_BACKGROUND", "ignore"),
+                arrayOf("cmd", "appops", "set", "--user", u, pkg, "RUN_ANY_IN_BACKGROUND", "ignore")
+            )
+        )
 
         // Stage 2: Escalated uninstall commands
-        val uninstallAttempts = listOf(
-            "cmd package uninstall --user 0" to arrayOf("cmd", "package", "uninstall", "--user", USER, pkg),
-            "pm uninstall --user 0" to arrayOf("pm", "uninstall", "--user", USER, pkg),
-            "cmd package uninstall -k --user 0" to arrayOf("cmd", "package", "uninstall", "-k", "--user", USER, pkg),
-            "pm uninstall -k --user 0" to arrayOf("pm", "uninstall", "-k", "--user", USER, pkg),
-            "pm uninstall" to arrayOf("pm", "uninstall", pkg)
-        )
+        val uninstallAttempts = buildList {
+            add("cmd package uninstall --user $u" to arrayOf("cmd", "package", "uninstall", "--user", u, pkg))
+            add("pm uninstall --user $u" to arrayOf("pm", "uninstall", "--user", u, pkg))
+            add("cmd package uninstall -k --user $u" to arrayOf("cmd", "package", "uninstall", "-k", "--user", u, pkg))
+            add("pm uninstall -k --user $u" to arrayOf("pm", "uninstall", "-k", "--user", u, pkg))
+            if (u == DEFAULT_USER) {
+                add("pm uninstall" to arrayOf("pm", "uninstall", pkg))
+            }
+        }
 
         var lastUninstallError = ""
         for ((method, cmd) in uninstallAttempts) {
             val res = CommandExecutor.execute(cmd)
             if (isPackageCommandSuccess(res.exitCode, res.output)) {
-                DebloatStore(context).record(pkg, app.label, removed = true)
+                if (u == DEFAULT_USER) DebloatStore(context).record(pkg, app.label, removed = true)
+                invalidateCache()
                 dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
                 return DebloatActionResult(
                     packageName = pkg,
                     label = app.label,
                     outcome = DebloatOutcome.FORCE_UNINSTALLED,
-                    methodUsed = method
+                    methodUsed = "$method$backupTag"
                 )
             }
             val err = summarizeShellError(res)
@@ -290,15 +429,15 @@ object DebloatManager {
         }
 
         // Stage 3: ROM blocked uninstall -> Deep neutralize (force-stop + disable + hide + suspend)
-        CommandExecutor.execute(arrayOf("am", "force-stop", pkg))
+        CommandExecutor.execute(arrayOf("am", "force-stop", "--user", u, pkg))
         val appliedNeutralizers = mutableListOf<String>()
         var lastNeutralizeError = ""
 
-        val disableUserRes = CommandExecutor.execute(arrayOf("pm", "disable-user", "--user", USER, pkg))
+        val disableUserRes = CommandExecutor.execute(arrayOf("pm", "disable-user", "--user", u, pkg))
         if (isPackageCommandSuccess(disableUserRes.exitCode, disableUserRes.output)) {
             appliedNeutralizers.add("disable-user")
         } else {
-            val disableRes = CommandExecutor.execute(arrayOf("pm", "disable", "--user", USER, pkg))
+            val disableRes = CommandExecutor.execute(arrayOf("pm", "disable", "--user", u, pkg))
             if (isPackageCommandSuccess(disableRes.exitCode, disableRes.output)) {
                 appliedNeutralizers.add("disable")
             } else {
@@ -306,25 +445,26 @@ object DebloatManager {
             }
         }
 
-        val hideRes = CommandExecutor.execute(arrayOf("pm", "hide", "--user", USER, pkg))
+        val hideRes = CommandExecutor.execute(arrayOf("pm", "hide", "--user", u, pkg))
         if (isPackageCommandSuccess(hideRes.exitCode, hideRes.output)) {
             appliedNeutralizers.add("hide")
         }
 
-        val suspendRes = CommandExecutor.execute(arrayOf("pm", "suspend", "--user", USER, pkg))
+        val suspendRes = CommandExecutor.execute(arrayOf("pm", "suspend", "--user", u, pkg))
         if (isPackageCommandSuccess(suspendRes.exitCode, suspendRes.output)) {
             appliedNeutralizers.add("suspend")
         }
 
         if (appliedNeutralizers.isNotEmpty()) {
             val hiddenOrRemoved = "hide" in appliedNeutralizers
-            DebloatStore(context).record(pkg, app.label, removed = hiddenOrRemoved)
+            if (u == DEFAULT_USER) DebloatStore(context).record(pkg, app.label, removed = hiddenOrRemoved)
+            invalidateCache()
             dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
             return DebloatActionResult(
                 packageName = pkg,
                 label = app.label,
                 outcome = DebloatOutcome.FORCE_DISABLED_HIDDEN,
-                methodUsed = appliedNeutralizers.joinToString(" + "),
+                methodUsed = appliedNeutralizers.joinToString(" + ") + backupTag,
                 detail = lastUninstallError
             )
         }
@@ -341,10 +481,12 @@ object DebloatManager {
         )
     }
 
-    fun restore(context: Context, app: DebloatAppInfo): Boolean {
-        val done = restorePackage(app.packageName, wasRemoved = app.state == DebloatState.REMOVED)
+    fun restore(context: Context, app: DebloatAppInfo, userId: String = DEFAULT_USER): Boolean {
+        val u = userId.filter { it.isDigit() }.ifBlank { DEFAULT_USER }
+        val done = restorePackage(app.packageName, wasRemoved = app.state == DebloatState.REMOVED, userId = u)
         if (done) {
-            DebloatStore(context).forget(app.packageName)
+            if (u == DEFAULT_USER) DebloatStore(context).forget(app.packageName)
+            invalidateCache()
             dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
         }
         return done
@@ -354,21 +496,25 @@ object DebloatManager {
         val store = DebloatStore(context)
         var restored = 0
         for (record in store.all()) {
-            if (restorePackage(record.packageName, wasRemoved = record.removed)) {
+            if (restorePackage(record.packageName, wasRemoved = record.removed, userId = DEFAULT_USER)) {
                 store.forget(record.packageName)
                 restored++
             }
         }
-        if (restored > 0) dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
+        if (restored > 0) {
+            invalidateCache()
+            dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
+        }
         return restored
     }
 
-    fun exportApk(app: DebloatAppInfo): String? {
+    fun exportApk(app: DebloatAppInfo, userId: String = DEFAULT_USER): String? {
+        val u = userId.filter { it.isDigit() }.ifBlank { DEFAULT_USER }
         val paths = if (app.state == DebloatState.REMOVED) {
             listOfNotNull(app.apkPath)
         } else {
             val shellPaths = if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
-                apkPaths(app.packageName)
+                apkPaths(app.packageName, u)
             } else {
                 emptyList()
             }
@@ -423,22 +569,23 @@ object DebloatManager {
         return icon
     }
 
-    private fun restorePackage(packageName: String, wasRemoved: Boolean): Boolean {
+    private fun restorePackage(packageName: String, wasRemoved: Boolean, userId: String = DEFAULT_USER): Boolean {
+        val u = userId.filter { it.isDigit() }.ifBlank { DEFAULT_USER }
         if (wasRemoved) {
-            runPackageCommand(arrayOf("pm", "unhide", "--user", USER, packageName))
+            runPackageCommand(arrayOf("pm", "unhide", "--user", u, packageName))
             val installed = runPackageCommand(
-                arrayOf("cmd", "package", "install-existing", "--user", USER, packageName)
+                arrayOf("cmd", "package", "install-existing", "--user", u, packageName)
             )
             if (!installed) {
                 // If the app was only hidden via force-neutralize, unhide + enable is enough
-                val enabled = runPackageCommand(arrayOf("pm", "enable", "--user", USER, packageName))
-                runPackageCommand(arrayOf("pm", "unsuspend", "--user", USER, packageName))
+                val enabled = runPackageCommand(arrayOf("pm", "enable", "--user", u, packageName))
+                runPackageCommand(arrayOf("pm", "unsuspend", "--user", u, packageName))
                 return enabled
             }
         }
-        runPackageCommand(arrayOf("pm", "unhide", "--user", USER, packageName))
-        runPackageCommand(arrayOf("pm", "unsuspend", "--user", USER, packageName))
-        return runPackageCommand(arrayOf("pm", "enable", "--user", USER, packageName))
+        runPackageCommand(arrayOf("pm", "unhide", "--user", u, packageName))
+        runPackageCommand(arrayOf("pm", "unsuspend", "--user", u, packageName))
+        return runPackageCommand(arrayOf("pm", "enable", "--user", u, packageName))
     }
 
     internal fun isPackageCommandSuccess(exitCode: Int, output: String): Boolean {
@@ -481,8 +628,8 @@ object DebloatManager {
         return CommandExecutor.execute(command).isSuccess
     }
 
-    private fun listPackagePaths(): Map<String, String> {
-        val result = CommandExecutor.execute(arrayOf("pm", "list", "packages", "-f", "-u", "--user", USER))
+    private fun listPackagePaths(userId: String = DEFAULT_USER): Map<String, String> {
+        val result = CommandExecutor.execute(arrayOf("pm", "list", "packages", "-f", "-u", "--user", userId))
         if (!result.isSuccess) return emptyMap()
         return result.output.lineSequence()
             .map { it.trim() }
@@ -509,8 +656,8 @@ object DebloatManager {
             .toSet()
     }
 
-    private fun apkPaths(packageName: String): List<String> {
-        val result = CommandExecutor.execute(arrayOf("pm", "path", "--user", USER, packageName))
+    private fun apkPaths(packageName: String, userId: String = DEFAULT_USER): List<String> {
+        val result = CommandExecutor.execute(arrayOf("pm", "path", "--user", userId, packageName))
         if (!result.isSuccess) return emptyList()
         return result.output.lineSequence()
             .map { it.trim() }

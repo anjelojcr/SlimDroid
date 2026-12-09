@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SlimDroid</string>
+    <string name="app_name">DroidForge</string>
     <string name="app_subtitle">Android System Toolbox</string>
     <string name="tool_link_cleaner">Link Cleaner</string>
 
@@ -73,7 +73,7 @@
     <string name="apps_count_format">%1$d of %2$d apps</string>
 
     <!-- Summary & UAD List Cards -->
-    <string name="summary_changed_title">%1$d app(s) modified by SlimDroid</string>
+    <string name="summary_changed_title">%1$d app(s) modified by DroidForge</string>
     <string name="summary_changed_subtitle">Disabled or uninstalled packages can be restored in one tap.</string>
     <string name="list_card_title">Universal Android Debloater (UAD-ng) Catalog</string>
     <string name="list_card_ready">%1$d packages indexed · Updated %2$s</string>
@@ -92,7 +92,7 @@
     <string name="detail_type_user">User app (cannot be restored without APK backup)</string>
     <string name="detail_protected_note">Protected by safety guardrails (system UID, persistent flag, active launcher/IME/dialer/SMS, or Unsafe risk). Actions are locked.</string>
     <string name="detail_no_description">No UAD-ng description available for this package.</string>
-    <string name="detail_changed_note">Previously modified by SlimDroid.</string>
+    <string name="detail_changed_note">Previously modified by DroidForge.</string>
 
     <!-- Confirm Dialogs -->
     <string name="confirm_disable_title_single">Disable %1$s?</string>
@@ -104,18 +104,18 @@
     <string name="confirm_unsafe_warning">Warning: Selection includes packages marked UNSAFE. Removing them may cause instability.</string>
     <string name="confirm_unrestorable_warning">Warning: Selection includes user apps that cannot be restored via install-existing. Back up the APK first if needed.</string>
     <string name="confirm_restore_all_title">Restore all modified apps?</string>
-    <string name="confirm_restore_all_message">This will run install-existing and pm enable for all %1$d package(s) tracked by SlimDroid.</string>
+    <string name="confirm_restore_all_message">This will run install-existing and pm enable for all %1$d package(s) tracked by DroidForge.</string>
 
     <!-- Setup / Privileged Access -->
     <string name="setup_title">Privileged Shell Access</string>
-    <string name="setup_subtitle">SlimDroid executes Android package manager commands using Shizuku (ADB or Root), Direct Root (su), or generates PC ADB commands.</string>
+    <string name="setup_subtitle">DroidForge executes Android package manager commands using Shizuku (ADB or Root), Direct Root (su), or generates PC ADB commands.</string>
     <string name="setup_backend_label">Execution Engine</string>
     <string name="setup_shizuku_status">Shizuku status</string>
     <string name="setup_root_status">Direct Root (su) status</string>
     <string name="setup_stage_ready">Ready — Privileged shell access is active.</string>
     <string name="setup_stage_not_installed">Shizuku is not installed.</string>
     <string name="setup_stage_not_running">Shizuku is installed but not running. Start it via Wireless Debugging or Root.</string>
-    <string name="setup_stage_not_authorized">Shizuku is running. Grant permission to SlimDroid.</string>
+    <string name="setup_stage_not_authorized">Shizuku is running. Grant permission to DroidForge.</string>
     <string name="setup_root_available">Root binary (su) granted and ready.</string>
     <string name="setup_root_unavailable">Direct root (su) not available or denied.</string>
     <string name="setup_btn_request_shizuku">Authorize Shizuku</string>
@@ -126,7 +126,7 @@
     <string name="setup_btn_dev_options">Developer Options</string>
     <string name="setup_btn_test_root">Check Root (su)</string>
     <string name="setup_adb_section_title">PC ADB Mode (No Shizuku / No Root)</string>
-    <string name="setup_adb_section_body">Connect your phone to a PC with USB Debugging enabled and run any generated adb shell command from SlimDroid.</string>
+    <string name="setup_adb_section_body">Connect your phone to a PC with USB Debugging enabled and run any generated adb shell command from DroidForge.</string>
     <string name="setup_banner_title">Privileged access required for on-device execution</string>
     <string name="setup_banner_body">Enable Shizuku or Root (su) to load hidden/removed system packages and apply actions directly on-device, or browse installed apps and copy ADB commands for PC.</string>
     <string name="setup_banner_button">Configure Access</string>
@@ -163,7 +163,7 @@
     <!-- In-App Updater -->
     <string name="action_check_updates">Check for updates</string>
     <string name="updater_title">App Updates</string>
-    <string name="updater_card_subtitle">Check GitHub Releases and download/install updates directly inside SlimDroid.</string>
+    <string name="updater_card_subtitle">Check GitHub Releases and download/install updates directly inside DroidForge.</string>
     <string name="updater_current_version">Installed version: v%1$s</string>
     <string name="updater_new_version_available">Update available: %1$s</string>
     <string name="updater_up_to_date">You are running the latest version (v%1$s).</string>
@@ -179,7 +179,7 @@
     <string name="updater_installing_silent">Installing silently via Shizuku/Root…</string>
     <string name="updater_error_prefix">Update check failed: %1$s</string>
     <string name="updater_download_failed">Failed to download or verify the APK file.</string>
-    <string name="updater_allow_unknown_sources">Allow SlimDroid to install unknown apps, then tap Install again.</string>
+    <string name="updater_allow_unknown_sources">Allow DroidForge to install unknown apps, then tap Install again.</string>
     <string name="updater_silent_failed">Silent install failed. Launching standard Android installer…</string>
     <string name="updater_silent_success">Update installed successfully.</string>
     <string name="updater_installer_error">Could not launch the Android package installer.</string>

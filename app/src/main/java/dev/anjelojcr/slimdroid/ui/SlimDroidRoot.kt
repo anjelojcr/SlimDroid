@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
@@ -82,6 +83,9 @@ import dev.anjelojcr.slimdroid.ui.screens.AlarmRevealerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkExtractorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkIconChangerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkInstallerScreen
+import dev.anjelojcr.slimdroid.ui.screens.AppAutoStartScreen
+import dev.anjelojcr.slimdroid.ui.screens.AppDeepInspectorScreen
+import dev.anjelojcr.slimdroid.ui.screens.AppFirewallScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppFreezerScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppOpsScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppStandbyBucketsScreen
@@ -97,12 +101,15 @@ import dev.anjelojcr.slimdroid.ui.screens.DeveloperScreen
 import dev.anjelojcr.slimdroid.ui.screens.DeviceCheckScreen
 import dev.anjelojcr.slimdroid.ui.screens.DozeWhitelistScreen
 import dev.anjelojcr.slimdroid.ui.screens.GameModeScreen
+import dev.anjelojcr.slimdroid.ui.screens.GlobalSearchSheet
 import dev.anjelojcr.slimdroid.ui.screens.GraphicsApiOverrideScreen
 import dev.anjelojcr.slimdroid.ui.screens.GraphicsHwuiScreen
 import dev.anjelojcr.slimdroid.ui.screens.HomeDashboardScreen
 import dev.anjelojcr.slimdroid.ui.screens.HotspotManagerScreen
+import dev.anjelojcr.slimdroid.ui.screens.LayoutInspectorScreen
 import dev.anjelojcr.slimdroid.ui.screens.LinkCleanerScreen
 import dev.anjelojcr.slimdroid.ui.screens.LiveActivityScreen
+import dev.anjelojcr.slimdroid.ui.screens.LogcatViewerScreen
 import dev.anjelojcr.slimdroid.ui.screens.MaintenanceScreen
 import dev.anjelojcr.slimdroid.ui.screens.NfcToolsScreen
 import dev.anjelojcr.slimdroid.ui.screens.NotifyHubScreen
@@ -121,6 +128,7 @@ import dev.anjelojcr.slimdroid.ui.screens.SettingsAndBackupScreen
 import dev.anjelojcr.slimdroid.ui.screens.SettingsDatabaseScreen
 import dev.anjelojcr.slimdroid.ui.screens.ShortcutsScreen
 import dev.anjelojcr.slimdroid.ui.screens.StatusBarIconsScreen
+import dev.anjelojcr.slimdroid.ui.screens.StorageAnalyzerScreen
 import dev.anjelojcr.slimdroid.ui.screens.SystemColorsScreen
 import dev.anjelojcr.slimdroid.ui.screens.TerminalScreen
 import dev.anjelojcr.slimdroid.ui.screens.WhatsAppCleanerScreen
@@ -158,6 +166,8 @@ fun SlimDroidRoot(
     var openExclusionsTab by remember { mutableStateOf(false) }
     var showSetupDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var showGlobalSearch by remember { mutableStateOf(false) }
+    var inspectTargetPackage by remember { mutableStateOf<String?>(null) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
 
@@ -241,6 +251,12 @@ fun SlimDroidRoot(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showGlobalSearch = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = tr("Búsqueda rápida", "Quick Search")
+                        )
+                    }
                     IconButton(onClick = {
                         if (updateResult == null || updateResult is UpdateCheckResult.Error) {
                             triggerUpdateCheck(openDialog = true)
@@ -314,11 +330,13 @@ fun SlimDroidRoot(
                     ToolRoute.DATA_LIMITS -> DataLimitsScreen()
                     ToolRoute.APP_OPS -> AppOpsScreen()
                     ToolRoute.APP_FREEZER -> AppFreezerScreen()
+                    ToolRoute.APP_AUTOSTART -> AppAutoStartScreen()
 
                     // APK Tools
                     ToolRoute.APK_ICON_CHANGER -> ApkIconChangerScreen()
                     ToolRoute.APK_EXTRACTOR -> ApkExtractorScreen()
                     ToolRoute.APK_INSTALLER -> ApkInstallerScreen()
+                    ToolRoute.APP_DEEP_INSPECTOR -> AppDeepInspectorScreen(initialPackage = inspectTargetPackage)
 
                     // Shortcuts & Automation
                     ToolRoute.SHORTCUTS -> ShortcutsScreen(onOpenActivityLauncher = { activeTool = ToolRoute.ACTIVITY_LAUNCHER })
@@ -338,6 +356,7 @@ fun SlimDroidRoot(
                     ToolRoute.QS_TILES -> QsTilesScreen()
                     ToolRoute.CARRIER_NAME -> CarrierNameScreen()
                     ToolRoute.ALARM_REVEALER -> AlarmRevealerScreen()
+                    ToolRoute.LAYOUT_INSPECTOR -> LayoutInspectorScreen()
 
                     // Display & Performance
                     ToolRoute.GRAPHICS_HWUI -> GraphicsHwuiScreen()
@@ -349,11 +368,14 @@ fun SlimDroidRoot(
                     ToolRoute.OPTIMIZER -> OptimizerScreen()
                     ToolRoute.PROCESS_MONITOR -> ProcessMonitorScreen()
                     ToolRoute.RAM_ANALYZER -> RamAnalyzerScreen()
+                    ToolRoute.LOGCAT_VIEWER -> LogcatViewerScreen()
 
                     // Device
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()
+                    ToolRoute.STORAGE_ANALYZER -> StorageAnalyzerScreen()
 
                     // Connectivity
+                    ToolRoute.APP_FIREWALL -> AppFirewallScreen()
                     ToolRoute.HOTSPOT -> HotspotManagerScreen()
                     ToolRoute.WIFI_ANALYZER -> WifiAnalyzerScreen()
                     ToolRoute.WIFI_PASSWORDS -> WifiPasswordsScreen()
@@ -374,7 +396,13 @@ fun SlimDroidRoot(
             } else {
                 when (currentTab) {
                     MainTab.HOME -> HomeDashboardScreen(
-                        onOpenRamAnalyzer = { activeTool = ToolRoute.RAM_ANALYZER }
+                        onOpenRamAnalyzer = { activeTool = ToolRoute.RAM_ANALYZER },
+                        onOpenStorageAnalyzer = { activeTool = ToolRoute.STORAGE_ANALYZER },
+                        onOpenBatteryTab = { currentTab = MainTab.BATTERY },
+                        onOpenTool = { selected ->
+                            inspectTargetPackage = null
+                            activeTool = selected
+                        }
                     )
                     MainTab.MAINTENANCE -> MaintenanceScreen(
                         onOpenExclusions = {
@@ -386,10 +414,19 @@ fun SlimDroidRoot(
                         },
                         onOpenRamAnalyzer = {
                             activeTool = ToolRoute.RAM_ANALYZER
+                        },
+                        onOpenStorageAnalyzer = {
+                            activeTool = ToolRoute.STORAGE_ANALYZER
+                        },
+                        onOpenAutoStart = {
+                            activeTool = ToolRoute.APP_AUTOSTART
                         }
                     )
                     MainTab.SYSTEM_METER -> OptimizerScreen()
-                    MainTab.DEVELOPER -> DeveloperScreen()
+                    MainTab.DEVELOPER -> DeveloperScreen(
+                        onOpenLogcat = { activeTool = ToolRoute.LOGCAT_VIEWER },
+                        onOpenLayoutInspector = { activeTool = ToolRoute.LAYOUT_INSPECTOR }
+                    )
                     MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected ->
                         openExclusionsTab = false
                         when (selected) {
@@ -443,6 +480,31 @@ fun SlimDroidRoot(
             hasPrivilege = backendStatus != BackendStatus.ADB_ONLY,
             onRecheck = { triggerUpdateCheck(openDialog = true) },
             onDismiss = { showUpdateDialog = false }
+        )
+    }
+
+    if (showGlobalSearch) {
+        GlobalSearchSheet(
+            onOpenTool = { selected ->
+                openExclusionsTab = false
+                inspectTargetPackage = null
+                when (selected) {
+                    ToolRoute.DEVELOPER -> {
+                        activeTool = null
+                        currentTab = MainTab.DEVELOPER
+                    }
+                    ToolRoute.OPTIMIZER -> {
+                        activeTool = null
+                        currentTab = MainTab.SYSTEM_METER
+                    }
+                    else -> activeTool = selected
+                }
+            },
+            onInspectApp = { pkg ->
+                inspectTargetPackage = pkg
+                activeTool = ToolRoute.APP_DEEP_INSPECTOR
+            },
+            onDismiss = { showGlobalSearch = false }
         )
     }
 }

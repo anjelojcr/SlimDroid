@@ -1,6 +1,7 @@
 package dev.anjelojcr.slimdroid.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -22,9 +24,12 @@ import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.AppShortcut
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
@@ -38,6 +43,7 @@ import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.KeyboardHide
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MonitorHeart
@@ -54,6 +60,7 @@ import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
@@ -72,7 +79,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -179,8 +188,13 @@ enum class ToolRoute(
         "Freeze heavy apps & pin auto-refreeze shortcuts", "Congela apps pesadas y crea accesos que recongelan al salir",
         ToolCategory.APPS, Icons.Filled.AcUnit
     ),
+    APP_AUTOSTART(
+        "Boot Auto-Start Manager", "Gestor de autoarranque",
+        "Block apps from launching on boot (BOOT_COMPLETED)", "Bloquea apps que arrancan solas al encender Android",
+        ToolCategory.APPS, Icons.Filled.PowerSettingsNew
+    ),
 
-    // 2. Herramientas de APK (3)
+    // 2. Herramientas de APK (4)
     APK_ICON_CHANGER(
         "APK Icon Changer", "Cambiador de icono de APK",
         "Customize icon & label or export patched APK", "Personaliza icono/nombre o exporta APK parcheado",
@@ -195,6 +209,11 @@ enum class ToolRoute(
         "APK Installer", "Instalador de APK",
         "Silent shell install (.apk/.apks) with flags", "Instalación silenciosa por shell con -r, -d, -g y SDK bypass",
         ToolCategory.APK_TOOLS, Icons.Filled.InstallMobile
+    ),
+    APP_DEEP_INSPECTOR(
+        "App & Manifest Inspector", "Inspector APK / Manifest / .so",
+        "Inspect Manifest, SHA-256 cert, components, .so libs & sensors", "Explora Manifest, firma SHA-256, componentes, .so y sensores",
+        ToolCategory.APK_TOOLS, Icons.Filled.Apps
     ),
 
     // 3. Accesos directos y automatización (9)
@@ -262,7 +281,7 @@ enum class ToolRoute(
     ),
     QS_TILES(
         "Quick Settings Tiles", "Mosaicos de ajustes rápidos",
-        "Configure all 10 built-in Quick Settings tiles", "Configura los 10 mosaicos integrados de SlimDroid",
+        "Configure all 10 built-in Quick Settings tiles", "Configura los 10 mosaicos integrados de DroidForge",
         ToolCategory.SYSTEM_UI, Icons.Filled.DashboardCustomize
     ),
     CARRIER_NAME(
@@ -274,6 +293,11 @@ enum class ToolRoute(
         "Alarm Revealer", "Revelador de alarma",
         "Inspect next alarm & scheduled system wakeups", "Muestra la próxima alarma y despertares del sistema",
         ToolCategory.SYSTEM_UI, Icons.Filled.Alarm
+    ),
+    LAYOUT_INSPECTOR(
+        "UI Layout Inspector", "Inspector de Layout UI",
+        "Live screen View hierarchy, IDs & bounds (uiautomator)", "Jerarquía real de vistas en pantalla, IDs y medidas en px",
+        ToolCategory.SYSTEM_UI, Icons.Filled.Layers
     ),
 
     // 5. Pantalla y rendimiento (7)
@@ -322,15 +346,30 @@ enum class ToolRoute(
         "See why RAM is used (Kernel, OS, Cache) & top MB apps", "Ve en qué se van tus GB de RAM y qué apps consumen más MB",
         ToolCategory.DISPLAY_PERF, Icons.Filled.Memory
     ),
+    LOGCAT_VIEWER(
+        "Live Logcat Viewer", "Visor Logcat en vivo",
+        "Real-time Android system logs with priority filters", "Logs del sistema Android en tiempo real con filtros E/W/I/D",
+        ToolCategory.DISPLAY_PERF, Icons.Filled.BugReport
+    ),
 
-    // 6. Dispositivo (1)
+    // 6. Dispositivo (2)
     DEVICE_CHECK(
         "Device Check", "Revisión del dispositivo",
         "Hardware specs, security status & interactive tests", "Diagnóstico hardware, seguridad y pruebas interactivas",
         ToolCategory.DEVICE, Icons.Filled.MonitorHeart
     ),
+    STORAGE_ANALYZER(
+        "Storage & Heavy Files", "Almacenamiento y archivos pesados",
+        "Find largest folders, >20 MB files & old APK installers", "Detecta carpetas pesadas, archivos >20 MB y APKs viejos",
+        ToolCategory.DEVICE, Icons.Filled.Storage
+    ),
 
-    // 7. Conectividad (4)
+    // 7. Conectividad (5)
+    APP_FIREWALL(
+        "No-VPN Firewall", "Firewall sin VPN",
+        "Block per-app internet via NetPolicy & Root iptables", "Bloquea internet por app vía NetPolicy / iptables sin VPN",
+        ToolCategory.CONNECTIVITY, Icons.Filled.Shield
+    ),
     HOTSPOT(
         "Hotspot Manager", "Administrador de hotspot",
         "Connected clients & tethering diagnostics", "Clientes conectados y diagnóstico de zona Wi-Fi",
@@ -545,9 +584,11 @@ fun ToolsHubScreen(
             }
 
             items(toolsInCat, key = { it.name }) { tool ->
-                Card(
+                Surface(
                     onClick = { onOpenTool(tool) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -647,9 +688,11 @@ private fun QuickActionToolRow(
     accent: Color,
     onClick: () -> Unit
 ) {
-    Card(
+    Surface(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -678,8 +721,10 @@ private fun QuickToggleToolRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -694,7 +739,13 @@ private fun QuickToggleToolRow(
                 Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                thumbContent = if (checked) {
+                    { Icon(Icons.Filled.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+                } else null
+            )
         }
     }
 }

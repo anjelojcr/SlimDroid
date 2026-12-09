@@ -142,6 +142,9 @@ fun DebloaterScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var filters by remember { mutableStateOf(DebloatFilters()) }
+    var filtersExpanded by remember { mutableStateOf(false) }
+    var androidUsers by remember { mutableStateOf(listOf(DebloatManager.AndroidUserInfo("0", "Principal"))) }
+    var activeUserId by remember { mutableStateOf("0") }
     var selectedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var detailApp by remember { mutableStateOf<DebloatAppInfo?>(null) }
@@ -227,7 +230,7 @@ fun DebloaterScreen(
 
     val hasPrivilege = backendStatus != BackendStatus.ADB_ONLY
 
-    suspend fun reloadAll(probeRoot: Boolean = false) {
+    suspend fun reloadAll(probeRoot: Boolean = false, forceRefresh: Boolean = false, targetUserId: String = activeUserId) {
         isLoading = true
         val status = withContext(Dispatchers.IO) {
             if (probeRoot) {
@@ -236,7 +239,11 @@ fun DebloaterScreen(
             CommandExecutor.resolveStatus(checkRoot = probeRoot)
         }
         backendStatus = status
-        val loaded = withContext(Dispatchers.IO) { DebloatManager.loadApps(context) }
+        val users = withContext(Dispatchers.IO) { DebloatManager.listUsers() }
+        androidUsers = users
+        val effectiveUser = if (users.any { it.id == targetUserId }) targetUserId else "0"
+        activeUserId = effectiveUser
+        val loaded = withContext(Dispatchers.IO) { DebloatManager.loadApps(context, userId = effectiveUser, forceRefresh = forceRefresh) }
         val changed = withContext(Dispatchers.IO) { DebloatManager.changedPackageCount(context) }
         apps = loaded
         changedCount = changed
@@ -279,7 +286,12 @@ fun DebloaterScreen(
         }
     }
 
-    fun runBatchAction(targets: List<DebloatAppInfo>, disableOnly: Boolean, forceRemove: Boolean = false) {
+    fun runBatchAction(
+        targets: List<DebloatAppInfo>,
+        disableOnly: Boolean,
+        forceRemove: Boolean = false,
+        backupApkFirst: Boolean = false
+    ) {
         if (targets.isEmpty() || isBusy) return
         if (!hasPrivilege) {
             Toast.makeText(context, R.string.toast_requires_privilege, Toast.LENGTH_LONG).show()
@@ -290,11 +302,11 @@ fun DebloaterScreen(
         scope.launch {
             isBusy = true
             val outcomes = withContext(Dispatchers.IO) {
-                applyActionDetailed(context, targets, disableOnly, forceRemove)
+                applyActionDetailed(context, targets, disableOnly, forceRemove, activeUserId, backupApkFirst)
             }
             selectedPackages = emptySet()
             detailApp = null
-            reloadAll(probeRoot = false)
+            reloadAll(probeRoot = false, forceRefresh = true)
             isBusy = false
 
             val succeeded = outcomes.count { it.second.isSuccess }
@@ -334,9 +346,9 @@ fun DebloaterScreen(
         }
         scope.launch {
             isBusy = true
-            val ok = withContext(Dispatchers.IO) { DebloatManager.restore(context, app) }
+            val ok = withContext(Dispatchers.IO) { DebloatManager.restore(context, app, activeUserId) }
             detailApp = null
-            reloadAll(probeRoot = false)
+            reloadAll(probeRoot = false, forceRefresh = true)
             isBusy = false
             val msg = if (ok) {
                 context.getString(R.string.toast_restored_single, app.label)
@@ -548,22 +560,62 @@ fun DebloaterScreen(
 
             item(key = "filter_rows") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DebloatFilterRows(
-                        filters = filters,
-                        onFiltersChange = { filters = it }
-                    )
+                    if (androidUsers.size > 1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("Usuario:", "User:"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            androidUsers.forEach { u ->
+                                FilterChip(
+                                    selected = activeUserId == u.id,
+                                    onClick = {
+                                        if (activeUserId != u.id && !isBusy) {
+                                            selectedPackages = emptySet()
+                                            scope.launch { reloadAll(probeRoot = false, forceRefresh = false, targetUserId = u.id) }
+                                        }
+                                    },
+                                    label = { Text("${u.name} (${u.id})", maxLines = 1, softWrap = false) }
+                                )
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        FilterChip(
+                            selected = filtersExpanded || !filters.isDefault,
+                            onClick = { filtersExpanded = !filtersExpanded },
+                            label = {
+                                Text(
+                                    text = if (filtersExpanded) {
+                                        tr("Ocultar filtros", "Hide filters")
+                                    } else if (!filters.isDefault) {
+                                        tr("Filtros activos", "Active filters")
+                                    } else {
+                                        tr("Filtros", "Filters")
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
                         Text(
                             text = stringResource(R.string.apps_count_format, filteredApps.size, apps.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (selectableVisiblePackages.isNotEmpty()) {
@@ -592,7 +644,7 @@ fun DebloaterScreen(
                             }
                             IconButton(
                                 enabled = !isLoading && !isBusy,
-                                onClick = { scope.launch { reloadAll(probeRoot = true) } },
+                                onClick = { scope.launch { reloadAll(probeRoot = true, forceRefresh = true) } },
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
@@ -602,6 +654,13 @@ fun DebloaterScreen(
                                 )
                             }
                         }
+                    }
+
+                    if (filtersExpanded) {
+                        DebloatFilterRows(
+                            filters = filters,
+                            onFiltersChange = { filters = it }
+                        )
                     }
                 }
             }
@@ -733,10 +792,10 @@ fun DebloaterScreen(
         DebloatConfirmDialog(
             confirmation = confirmation,
             onDismiss = { pendingConfirm = null },
-            onConfirm = {
+            onConfirm = { backupApkFirst ->
                 val toApply = confirmation
                 pendingConfirm = null
-                runBatchAction(toApply.apps, toApply.disableOnly, toApply.forceRemove)
+                runBatchAction(toApply.apps, toApply.disableOnly, toApply.forceRemove, backupApkFirst)
             }
         )
     }
@@ -1849,7 +1908,7 @@ private fun DebloatDetailDialog(
 private fun DebloatConfirmDialog(
     confirmation: DebloatConfirmation,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: (backupApkFirst: Boolean) -> Unit
 ) {
     val apps = confirmation.apps
     val single = apps.singleOrNull()
@@ -1857,6 +1916,7 @@ private fun DebloatConfirmDialog(
     val hasUnsafe = apps.any { it.risk == DebloatRisk.UNSAFE || it.isProtected }
     val hasUnrestorable = !confirmation.disableOnly && apps.any { !it.isRestorable }
     var riskAccepted by remember(confirmation) { mutableStateOf(!isForce) }
+    var backupApkFirst by remember(confirmation) { mutableStateOf(isForce) }
 
     val title = when {
         isForce && single != null ->
@@ -1952,6 +2012,27 @@ private fun DebloatConfirmDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
+                            .clickable { backupApkFirst = !backupApkFirst }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = backupApkFirst,
+                            onCheckedChange = { backupApkFirst = it }
+                        )
+                        Text(
+                            text = tr(
+                                "Respaldar APK automáticamente en Descargas antes de forzar",
+                                "Auto-backup APK to Downloads before forcing removal"
+                            ),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { riskAccepted = !riskAccepted }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1976,7 +2057,7 @@ private fun DebloatConfirmDialog(
         confirmButton = {
             Button(
                 enabled = riskAccepted,
-                onClick = onConfirm,
+                onClick = { onConfirm(backupApkFirst) },
                 shape = RoundedCornerShape(999.dp),
                 colors = if (confirmation.disableOnly) {
                     ButtonDefaults.buttonColors()
@@ -2008,13 +2089,15 @@ private fun applyActionDetailed(
     context: Context,
     targets: List<DebloatAppInfo>,
     disableOnly: Boolean,
-    forceRemove: Boolean
+    forceRemove: Boolean,
+    userId: String = "0",
+    backupApkFirst: Boolean = false
 ): List<Pair<DebloatAppInfo, DebloatActionResult>> {
     return targets.map { app ->
         val result = when {
-            forceRemove -> DebloatManager.forceRemoveDetailed(context, app)
-            disableOnly -> DebloatManager.disableDetailed(context, app)
-            else -> DebloatManager.removeDetailed(context, app)
+            forceRemove -> DebloatManager.forceRemoveDetailed(context, app, userId = userId, backupApkFirst = backupApkFirst)
+            disableOnly -> DebloatManager.disableDetailed(context, app, userId = userId)
+            else -> DebloatManager.removeDetailed(context, app, userId = userId)
         }
         app to result
     }
@@ -2022,7 +2105,7 @@ private fun applyActionDetailed(
 
 private fun copyToClipboard(context: Context, text: String) {
     val cm = context.getSystemService(ClipboardManager::class.java)
-    cm?.setPrimaryClip(ClipData.newPlainText("SlimDroid ADB", text))
+    cm?.setPrimaryClip(ClipData.newPlainText("DroidForge ADB", text))
 }
 
 @Composable

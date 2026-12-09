@@ -29,7 +29,7 @@ public class ShellConsoleHeaderView extends View {
     private final RectF badgeRect = new RectF();
 
     private String engineLabel = "SHIZUKU / ROOT";
-    private String sessionLine = "slimdroid@android:/ $ ready";
+    private String sessionLine = "droidforge@android:/ $ ready";
     private boolean privileged = true;
 
     public ShellConsoleHeaderView(Context context) {
@@ -104,7 +104,7 @@ public class ShellConsoleHeaderView extends View {
 
         // Title
         titlePaint.setTextSize(sp(11));
-        canvas.drawText("tty://slimdroid-shell", dp(62), dotY + dp(4), titlePaint);
+        canvas.drawText("tty://droidforge-shell", dp(62), dotY + dp(4), titlePaint);
 
         // Privilege badge on top-right
         badgeTextPaint.setTextSize(sp(10));

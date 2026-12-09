@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -27,16 +28,21 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PermMedia
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
@@ -52,6 +58,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
@@ -100,6 +108,7 @@ import dev.anjelojcr.slimdroid.ui.components.SectionHeader
 import dev.anjelojcr.slimdroid.ui.components.StatusPill
 import dev.anjelojcr.slimdroid.ui.components.StatusTone
 import dev.anjelojcr.slimdroid.ui.components.ToolIconBadge
+import dev.anjelojcr.slimdroid.ui.java.LiveTelemetryChartView
 import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -110,7 +119,10 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 @Composable
-fun DeveloperScreen() {
+fun DeveloperScreen(
+    onOpenLogcat: () -> Unit = {},
+    onOpenLayoutInspector: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -156,6 +168,53 @@ fun DeveloperScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Herramientas Pro de depuración (DevTools)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    onClick = onOpenLogcat,
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ToolIconBadge(icon = Icons.Filled.BugReport, accent = CategoryAccents.Performance, size = 36.dp, iconSize = 18.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Logcat", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(tr("Logs en vivo", "Live logs"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                }
+                Surface(
+                    onClick = onOpenLayoutInspector,
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ToolIconBadge(icon = Icons.Filled.Layers, accent = CategoryAccents.Apps, size = 36.dp, iconSize = 18.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Layout UI", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(tr("Jerarquía", "Hierarchy"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
         // Sección 1: Opciones para desarrolladores
         item {
             SectionHeader(
@@ -237,8 +296,10 @@ internal fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -268,7 +329,13 @@ internal fun ToggleRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                thumbContent = if (checked) {
+                    { Icon(Icons.Filled.Check, null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+                } else null
+            )
         }
     }
 }
@@ -287,9 +354,20 @@ fun OptimizerScreen() {
     var overlayTextSp by remember { mutableFloatStateOf(SystemMeterPrefs.getTextSizeSp(context)) }
     var touchThrough by remember { mutableStateOf(SystemMeterPrefs.isTouchThrough(context)) }
 
+    val initCpu = snap.cpuTempC ?: 0f
+    val initRamPct = if (snap.ramTotalMb > 0L) (snap.ramUsedMb.toFloat() * 100f / snap.ramTotalMb.toFloat()) else 0f
+    var cpuHistory by remember { mutableStateOf(listOf(initCpu, initCpu)) }
+    var battHistory by remember { mutableStateOf(listOf(snap.batteryTempC, snap.batteryTempC)) }
+    var ramHistory by remember { mutableStateOf(listOf(initRamPct, initRamPct)) }
+
     LaunchedEffect(Unit) {
         while (true) {
-            snap = withContext(Dispatchers.IO) { SystemMeterReader.readAll(context) }
+            val next = withContext(Dispatchers.IO) { SystemMeterReader.readAll(context) }
+            snap = next
+            val nextRamPct = if (next.ramTotalMb > 0L) (next.ramUsedMb.toFloat() * 100f / next.ramTotalMb.toFloat()) else 0f
+            cpuHistory = (cpuHistory + (next.cpuTempC ?: 0f)).takeLast(24)
+            battHistory = (battHistory + next.batteryTempC).takeLast(24)
+            ramHistory = (ramHistory + nextRamPct).takeLast(24)
             overlayActive = FpsOverlayService.isRunning
             delay(1500L)
         }
@@ -390,6 +468,28 @@ fun OptimizerScreen() {
                     }
                 }
             }
+        }
+
+        // Live Java Canvas Multi-Series Telemetry Chart (CPU / Battery / RAM)
+        item {
+            val cpuArr = remember(cpuHistory) { cpuHistory.toFloatArray() }
+            val battArr = remember(battHistory) { battHistory.toFloatArray() }
+            val ramArr = remember(ramHistory) { ramHistory.toFloatArray() }
+            val cpuVal = snap.cpuTempC
+            val ramPctInt = if (snap.ramTotalMb > 0L) ((snap.ramUsedMb * 100L) / snap.ramTotalMb).toInt() else 0
+            val cpuLabel = if (cpuVal != null && cpuVal > 0f) "CPU ${String.format("%.1f", cpuVal)}°C" else "CPU --°C"
+            val battLabel = "BAT ${String.format("%.1f", snap.batteryTempC)}°C"
+            val ramLabel = "RAM $ramPctInt%"
+
+            AndroidView(
+                factory = { ctx -> LiveTelemetryChartView(ctx) },
+                update = { view ->
+                    view.setTelemetryData(cpuArr, battArr, ramArr, cpuLabel, battLabel, ramLabel)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(172.dp)
+            )
         }
 
         // Overlay Style & Position Customization Card
@@ -565,7 +665,9 @@ fun OptimizerScreen() {
 fun MaintenanceScreen(
     onOpenExclusions: () -> Unit,
     onOpenWhatsAppCleaner: () -> Unit,
-    onOpenRamAnalyzer: () -> Unit = {}
+    onOpenRamAnalyzer: () -> Unit = {},
+    onOpenStorageAnalyzer: () -> Unit = {},
+    onOpenAutoStart: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -687,6 +789,30 @@ fun MaintenanceScreen(
                 accent = CategoryAccents.Performance,
                 enabled = true,
                 onClick = onOpenRamAnalyzer
+            )
+        }
+
+        // Action 0b: Storage & Heavy Files Analyzer
+        item {
+            MaintenanceActionCard(
+                title = tr("Almacenamiento y archivos pesados", "Storage & Heavy Files"),
+                subtitle = tr("Detecta carpetas grandes, archivos >20 MB y APKs antiguos", "Find top folders, >20 MB files & stale APK installers"),
+                icon = Icons.Filled.Storage,
+                accent = CategoryAccents.Automation,
+                enabled = true,
+                onClick = onOpenStorageAnalyzer
+            )
+        }
+
+        // Action 0c: Boot Auto-Start Manager
+        item {
+            MaintenanceActionCard(
+                title = tr("Gestor de autoarranque al encender", "Boot Auto-Start Manager"),
+                subtitle = tr("Bloquea apps que inician solas al prender el teléfono", "Stop background apps from launching on boot"),
+                icon = Icons.Filled.PowerSettingsNew,
+                accent = CategoryAccents.Device,
+                enabled = true,
+                onClick = onOpenAutoStart
             )
         }
 
@@ -890,9 +1016,11 @@ private fun MaintenanceActionCard(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Card(
+    Surface(
         onClick = { if (enabled) onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

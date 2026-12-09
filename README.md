@@ -2,29 +2,29 @@
   <img src="assets/slimdroid-icon.png" alt="SlimDroid" width="96" />
 </p>
 
-# SlimDroid
+# DroidForge *(antes SlimDroid)*
 
 > **Idioma / Language:** **🇪🇸 Español** | [🇬🇧 English](README.en.md)
 
-Completa **Caja de Herramientas del Sistema Android** (50+ utilidades) con diseño **Material 3 Expressive**, íconos reales de aplicaciones, widget de escritorio, gráficos interactivos y motor unificado con ejecución por lotes **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
+Completa **Caja de Herramientas del Sistema Android** (56+ utilidades) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Búsqueda Global**, widget de escritorio y motor unificado con ejecución por lotes **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
 
 [![Último Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Descargar%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-blue.svg)](LICENSE)
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`SlimDroid-v3.3.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
-2. Instálalo en Android 7.0+ (API 24+). *(Si ya tienes `v2.0.1`+ instalada, puedes actualizar directo desde el botón de actualizar dentro de la app).*
+1. Descarga el APK firmado **`DroidForge-v4.0.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+2. Instálalo en Android 7.0+ (API 24+). *(Conserva el mismo `applicationId` y firma V3 que SlimDroid `v2.0.1`+, así que actualiza directo desde el botón OTA sin perder tus perfiles).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
-## Funcionalidades Completas (50+ Herramientas)
+## Funcionalidades Completas (56+ Herramientas)
 
-### Pestañas Principales (Dock flotante Material 3 deslizable)
-- **Inicio**: Telemetría en vivo (RAM libre, Batería %/°C, Hz y DPI), cuadrícula de controles rápidos (Cafeína, AOD, Juegos, RAM, SystemUI, Rotación), escalas de animación con **probador interactivo en vivo** y ajuste de ancho DPI.
-- **Mantenimiento**: **Limpieza rápida** en 1 toque, **Analizador profundo de RAM (`dumpsys meminfo`)** con barra segmentada nativa en Java (`Kernel/ZRAM`, `Sistema`, `Apps`, `Caché`, `Libre`) y ranking de MB por app, **Mantenimiento programado**, **Actualizar también la biblioteca multimedia**, **Borrar caché**, **Cerrar apps**, **Lista de exclusiones** y **Limpiador de WhatsApp**.
-- **Medidor del sistema**: Superposición flotante personalizable (posición guardada, opacidad, tamaño de texto, modo **tocar a través** para juegos y pausa automática con pantalla apagada) con 8 métricas en vivo: **FPS**, **Frecuencia/Temp CPU**, **Frecuencia GPU**, **RAM** y **Batería (%/°C/mA)**.
-- **Desarrollador**: *Opciones para desarrolladores* (**Depuración USB**, **Depuración inalámbrica**, **Sensores desactivados**), *Apps* (**No mantener actividades**, **Limitar procesos en segundo plano**) y *Entrada y dibujo* (**Mostrar toques**, **Ubicación del puntero**, **Límites de diseño**, **Perfil GPU**, **RTL**).
-- **Herramientas**: 8 categorías con íconos codificados por color, buscador instantáneo, **Debloater UAD-ng a pantalla completa** (filtros por riesgo/estado/grupo y **Presets JSON importables/exportables**), **Congelador de apps (IceBox/Hail)** con accesos directos que recongelan al salir y **Monitor de procesos CPU/RAM en vivo**.
+### Pestañas Principales (Dock flotante Material 3 deslizable + Búsqueda Global)
+- **Inicio**: Cockpit de telemetría en vivo (RAM libre, Batería %/°C, Espacio libre, Pantalla Hz/DPI), controles rápidos (Cafeína, AOD, Juegos, RAM, SystemUI, Rotación), escalas de animación con **probador en vivo**, cuadro numérico directo de DPI y **Accesos rápidos Pro** (Firewall sin VPN, Autoarranque, Inspector APK, Logcat).
+- **Mantenimiento**: **Limpieza rápida**, **Analizador profundo de RAM (`dumpsys meminfo`)**, **Analizador de Almacenamiento y Archivos Pesados (>20 MB y APKs antiguos)**, **Gestor de Autoarranque (`BOOT_COMPLETED`)**, **Mantenimiento programado**, caché global y **Limpiador de WhatsApp**.
+- **Medidor del sistema**: **Gráfica histórica en tiempo real en Java `Canvas` (CPU/Batería/RAM)** + superposición flotante personalizable (posición guardada, opacidad, texto, modo **tocar a través** y pausa con pantalla apagada) con 8 métricas en vivo.
+- **Desarrollador**: Atajos directos a **Visor Logcat en vivo** e **Inspector de Layout UI (`uiautomator`)**, *Opciones para desarrolladores*, *Apps* y *Entrada y dibujo*.
+- **Herramientas**: 8 categorías con tarjetas Material 3 Expressive, **Debloater UAD-ng optimizado con `executeBatch` + Multi-Usuario / Apps Duales + Eliminar a la fuerza (bajo riesgo) con respaldo automático del APK**, **Firewall sin VPN (`netpolicy` + Root `iptables`)**, **Inspector APK / Manifest / Firma SHA-256 / `.so` / Sensores**, **Congelador de apps** y **Monitor de procesos**.
 - **Batería**: Medidor circular animado de 270° en Java (`Canvas`), telemetría en vivo (Temperatura, Corriente mA, Voltaje y Potencia en Watts), alertas de carga baja/máxima, perfiles Doze/Ahorro, lista blanca de Doze con selector visual de apps y revelador de alarmas.
 - **Shell**: Consola interactiva con cabecera cyber-terminal en Java, indicador `EXIT`, **historial reciente de comandos**, Perfiles del sistema + servicio inteligente con pausa en reposo, y Centro de notificaciones.
 - **Extra**: **Widget de escritorio** (RAM libre, Batería y Limpieza rápida en 1 toque), **10 íconos individuales para Mosaicos de Ajustes Rápidos**, **Arranque automático al reiniciar** y **Selector visual de apps** en Hz/DPI por app.
