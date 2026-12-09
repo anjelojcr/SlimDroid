@@ -5,10 +5,13 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Environment
+import dev.anjelojcr.slimdroid.data.DebloatActionResult
 import dev.anjelojcr.slimdroid.data.DebloatAppInfo
+import dev.anjelojcr.slimdroid.data.DebloatOutcome
 import dev.anjelojcr.slimdroid.data.DebloatRisk
 import dev.anjelojcr.slimdroid.data.DebloatState
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
+import dev.anjelojcr.slimdroid.shell.ShellResult
 import java.io.File
 import java.util.Collections
 import java.util.Locale
@@ -151,27 +154,191 @@ object DebloatManager {
 
     fun changedPackageCount(context: Context): Int = DebloatStore(context).all().size
 
-    fun disable(context: Context, app: DebloatAppInfo): Boolean {
-        if (app.isProtected) return false
-        val done = runPackageCommand(arrayOf("pm", "disable-user", "--user", USER, app.packageName))
-        if (done) {
+    fun disable(context: Context, app: DebloatAppInfo): Boolean =
+        disableDetailed(context, app).isSuccess
+
+    fun disableDetailed(context: Context, app: DebloatAppInfo): DebloatActionResult {
+        if (app.isProtected) {
+            return DebloatActionResult(
+                packageName = app.packageName,
+                label = app.label,
+                outcome = DebloatOutcome.FAILED,
+                detail = "Protected package — use Force Remove at your own risk"
+            )
+        }
+        CommandExecutor.execute(arrayOf("am", "force-stop", app.packageName))
+        val res = CommandExecutor.execute(arrayOf("pm", "disable-user", "--user", USER, app.packageName))
+        if (isPackageCommandSuccess(res.exitCode, res.output)) {
             DebloatStore(context).record(app.packageName, app.label, removed = false)
             dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
+            return DebloatActionResult(
+                packageName = app.packageName,
+                label = app.label,
+                outcome = DebloatOutcome.DISABLED,
+                methodUsed = "pm disable-user"
+            )
         }
-        return done
+        return DebloatActionResult(
+            packageName = app.packageName,
+            label = app.label,
+            outcome = DebloatOutcome.FAILED,
+            detail = summarizeShellError(res)
+        )
     }
 
-    fun remove(context: Context, app: DebloatAppInfo): Boolean {
-        if (app.isProtected) return false
-        var done = runPackageCommand(arrayOf("pm", "uninstall", "-k", "--user", USER, app.packageName))
-        if (!done) {
-            done = runPackageCommand(arrayOf("pm", "uninstall", "--user", USER, app.packageName))
+    fun remove(context: Context, app: DebloatAppInfo): Boolean =
+        removeDetailed(context, app).isSuccess
+
+    fun removeDetailed(context: Context, app: DebloatAppInfo): DebloatActionResult {
+        if (app.isProtected) {
+            return DebloatActionResult(
+                packageName = app.packageName,
+                label = app.label,
+                outcome = DebloatOutcome.FAILED,
+                detail = "Protected package — use Force Remove at your own risk"
+            )
         }
-        if (done) {
-            DebloatStore(context).record(app.packageName, app.label, removed = true)
+        // Stop active processes first so foreground/bound services do not interfere with uninstall
+        CommandExecutor.execute(arrayOf("am", "force-stop", app.packageName))
+
+        val attempts = buildList {
+            add("pm uninstall -k --user 0" to arrayOf("pm", "uninstall", "-k", "--user", USER, app.packageName))
+            add("pm uninstall --user 0" to arrayOf("pm", "uninstall", "--user", USER, app.packageName))
+            add("cmd package uninstall -k --user 0" to arrayOf("cmd", "package", "uninstall", "-k", "--user", USER, app.packageName))
+            add("cmd package uninstall --user 0" to arrayOf("cmd", "package", "uninstall", "--user", USER, app.packageName))
+            if (!app.isSystemApp) {
+                add("pm uninstall" to arrayOf("pm", "uninstall", app.packageName))
+            }
+        }
+
+        var lastError = ""
+        for ((label, cmd) in attempts) {
+            val res = CommandExecutor.execute(cmd)
+            if (isPackageCommandSuccess(res.exitCode, res.output)) {
+                DebloatStore(context).record(app.packageName, app.label, removed = true)
+                dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
+                return DebloatActionResult(
+                    packageName = app.packageName,
+                    label = app.label,
+                    outcome = DebloatOutcome.UNINSTALLED,
+                    methodUsed = label
+                )
+            }
+            val err = summarizeShellError(res)
+            if (err.isNotBlank()) lastError = err
+        }
+
+        return DebloatActionResult(
+            packageName = app.packageName,
+            label = app.label,
+            outcome = DebloatOutcome.FAILED,
+            detail = lastError.ifBlank { "Package Manager rejected uninstall" }
+        )
+    }
+
+    /**
+     * Aggressive multi-stage removal for stubborn or OEM/protected packages (at user's own risk).
+     * Never removes hard-core bootloop packages (android, SystemUI, Settings, SlimDroid).
+     * Stage 1: Force-stop, clear data, strip updated-system-app patches, revoke background ops.
+     * Stage 2: Escalated uninstall commands (`cmd package uninstall`, `pm uninstall`).
+     * Stage 3: If the ROM hard-blocks `pm uninstall` (e.g. DELETE_FAILED_INTERNAL_ERROR),
+     *          neutralizes the app via `disable-user` + `disable` + `hide` + `suspend`.
+     */
+    fun forceRemoveDetailed(context: Context, app: DebloatAppInfo): DebloatActionResult {
+        if (DebloatProtection.isHardCritical(app.packageName, context.packageName)) {
+            return DebloatActionResult(
+                packageName = app.packageName,
+                label = app.label,
+                outcome = DebloatOutcome.BLOCKED_CRITICAL,
+                detail = "Hard-core Android package blocked to prevent bootloop"
+            )
+        }
+
+        val pkg = app.packageName
+
+        // Stage 1: Kill processes, clear app data/caches, strip OEM/Play system updates, block background ops
+        CommandExecutor.execute(arrayOf("am", "force-stop", pkg))
+        CommandExecutor.execute(arrayOf("pm", "clear", "--user", USER, pkg))
+        CommandExecutor.execute(arrayOf("cmd", "package", "uninstall-system-updates", pkg))
+        CommandExecutor.execute(arrayOf("cmd", "appops", "set", pkg, "RUN_IN_BACKGROUND", "ignore"))
+        CommandExecutor.execute(arrayOf("cmd", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "ignore"))
+
+        // Stage 2: Escalated uninstall commands
+        val uninstallAttempts = listOf(
+            "cmd package uninstall --user 0" to arrayOf("cmd", "package", "uninstall", "--user", USER, pkg),
+            "pm uninstall --user 0" to arrayOf("pm", "uninstall", "--user", USER, pkg),
+            "cmd package uninstall -k --user 0" to arrayOf("cmd", "package", "uninstall", "-k", "--user", USER, pkg),
+            "pm uninstall -k --user 0" to arrayOf("pm", "uninstall", "-k", "--user", USER, pkg),
+            "pm uninstall" to arrayOf("pm", "uninstall", pkg)
+        )
+
+        var lastUninstallError = ""
+        for ((method, cmd) in uninstallAttempts) {
+            val res = CommandExecutor.execute(cmd)
+            if (isPackageCommandSuccess(res.exitCode, res.output)) {
+                DebloatStore(context).record(pkg, app.label, removed = true)
+                dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
+                return DebloatActionResult(
+                    packageName = pkg,
+                    label = app.label,
+                    outcome = DebloatOutcome.FORCE_UNINSTALLED,
+                    methodUsed = method
+                )
+            }
+            val err = summarizeShellError(res)
+            if (err.isNotBlank()) lastUninstallError = err
+        }
+
+        // Stage 3: ROM blocked uninstall -> Deep neutralize (force-stop + disable + hide + suspend)
+        CommandExecutor.execute(arrayOf("am", "force-stop", pkg))
+        val appliedNeutralizers = mutableListOf<String>()
+        var lastNeutralizeError = ""
+
+        val disableUserRes = CommandExecutor.execute(arrayOf("pm", "disable-user", "--user", USER, pkg))
+        if (isPackageCommandSuccess(disableUserRes.exitCode, disableUserRes.output)) {
+            appliedNeutralizers.add("disable-user")
+        } else {
+            val disableRes = CommandExecutor.execute(arrayOf("pm", "disable", "--user", USER, pkg))
+            if (isPackageCommandSuccess(disableRes.exitCode, disableRes.output)) {
+                appliedNeutralizers.add("disable")
+            } else {
+                lastNeutralizeError = summarizeShellError(disableUserRes)
+            }
+        }
+
+        val hideRes = CommandExecutor.execute(arrayOf("pm", "hide", "--user", USER, pkg))
+        if (isPackageCommandSuccess(hideRes.exitCode, hideRes.output)) {
+            appliedNeutralizers.add("hide")
+        }
+
+        val suspendRes = CommandExecutor.execute(arrayOf("pm", "suspend", "--user", USER, pkg))
+        if (isPackageCommandSuccess(suspendRes.exitCode, suspendRes.output)) {
+            appliedNeutralizers.add("suspend")
+        }
+
+        if (appliedNeutralizers.isNotEmpty()) {
+            val hiddenOrRemoved = "hide" in appliedNeutralizers
+            DebloatStore(context).record(pkg, app.label, removed = hiddenOrRemoved)
             dev.anjelojcr.slimdroid.tools.ApkExtractorManager.invalidateCache()
+            return DebloatActionResult(
+                packageName = pkg,
+                label = app.label,
+                outcome = DebloatOutcome.FORCE_DISABLED_HIDDEN,
+                methodUsed = appliedNeutralizers.joinToString(" + "),
+                detail = lastUninstallError
+            )
         }
-        return done
+
+        return DebloatActionResult(
+            packageName = pkg,
+            label = app.label,
+            outcome = DebloatOutcome.FAILED,
+            detail = listOf(lastUninstallError, lastNeutralizeError)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(" | ")
+                .ifBlank { "ROM rejected both uninstall and disable/hide" }
+        )
     }
 
     fun restore(context: Context, app: DebloatAppInfo): Boolean {
@@ -258,17 +425,56 @@ object DebloatManager {
 
     private fun restorePackage(packageName: String, wasRemoved: Boolean): Boolean {
         if (wasRemoved) {
+            runPackageCommand(arrayOf("pm", "unhide", "--user", USER, packageName))
             val installed = runPackageCommand(
                 arrayOf("cmd", "package", "install-existing", "--user", USER, packageName)
             )
-            if (!installed) return false
+            if (!installed) {
+                // If the app was only hidden via force-neutralize, unhide + enable is enough
+                val enabled = runPackageCommand(arrayOf("pm", "enable", "--user", USER, packageName))
+                runPackageCommand(arrayOf("pm", "unsuspend", "--user", USER, packageName))
+                return enabled
+            }
         }
+        runPackageCommand(arrayOf("pm", "unhide", "--user", USER, packageName))
+        runPackageCommand(arrayOf("pm", "unsuspend", "--user", USER, packageName))
         return runPackageCommand(arrayOf("pm", "enable", "--user", USER, packageName))
+    }
+
+    internal fun isPackageCommandSuccess(exitCode: Int, output: String): Boolean {
+        val text = output.trim()
+        val hasFailureMarker = text.contains("Failure", ignoreCase = true) ||
+            text.contains("Exception", ignoreCase = true) ||
+            text.contains("Permission denied", ignoreCase = true) ||
+            text.contains("Unknown package", ignoreCase = true) ||
+            text.contains("not installed", ignoreCase = true) ||
+            text.contains("Error:", ignoreCase = true) ||
+            text.contains("Failed", ignoreCase = true)
+        if (hasFailureMarker) return false
+        if (exitCode == 0) return true
+        return text.contains("Success", ignoreCase = true) ||
+            text.contains("new state:", ignoreCase = true) ||
+            text.contains("new hide state:", ignoreCase = true) ||
+            text.contains("new suspended state:", ignoreCase = true)
+    }
+
+    internal fun summarizeShellError(result: ShellResult): String {
+        val cleaned = result.output
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .take(3)
+            .joinToString(" · ")
+        return when {
+            cleaned.isNotBlank() -> cleaned.take(220)
+            result.exitCode != 0 -> "exit=${result.exitCode}"
+            else -> ""
+        }
     }
 
     private fun runPackageCommand(command: Array<String>): Boolean {
         val result = CommandExecutor.execute(command)
-        return result.isSuccess && !result.output.contains("Failure", ignoreCase = true)
+        return isPackageCommandSuccess(result.exitCode, result.output)
     }
 
     private fun runShell(command: Array<String>): Boolean {

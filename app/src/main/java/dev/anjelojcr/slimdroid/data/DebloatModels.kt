@@ -66,7 +66,33 @@ data class DebloatFilters(
         get() = risk == null && state == null && group == null && showSystem && !hideProtected && !changedOnly
 }
 
+enum class DebloatOutcome {
+    UNINSTALLED,
+    FORCE_UNINSTALLED,
+    FORCE_DISABLED_HIDDEN,
+    DISABLED,
+    RESTORED,
+    BLOCKED_CRITICAL,
+    FAILED
+}
+
+data class DebloatActionResult(
+    val packageName: String,
+    val label: String,
+    val outcome: DebloatOutcome,
+    val methodUsed: String = "",
+    val detail: String = ""
+) {
+    val isSuccess: Boolean
+        get() = outcome == DebloatOutcome.UNINSTALLED ||
+            outcome == DebloatOutcome.FORCE_UNINSTALLED ||
+            outcome == DebloatOutcome.FORCE_DISABLED_HIDDEN ||
+            outcome == DebloatOutcome.DISABLED ||
+            outcome == DebloatOutcome.RESTORED
+}
+
 data class DebloatConfirmation(
     val apps: List<DebloatAppInfo>,
-    val disableOnly: Boolean
+    val disableOnly: Boolean,
+    val forceRemove: Boolean = false
 )

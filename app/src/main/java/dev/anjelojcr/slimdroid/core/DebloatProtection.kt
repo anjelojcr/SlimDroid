@@ -29,6 +29,18 @@ object DebloatProtection {
         "com.samsung.android.providers.telephony"
     )
 
+    val HARD_CORE_PACKAGES: Set<String> = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.settings"
+    )
+
+    fun isHardCritical(packageName: String, selfPackageName: String = ""): Boolean {
+        if (packageName in HARD_CORE_PACKAGES) return true
+        if (selfPackageName.isNotBlank() && packageName == selfPackageName) return true
+        return false
+    }
+
     fun protectedPackages(context: Context): Set<String> {
         val blocked = PackageArchiveHelper.getUnsafeToKillPackages(context).toMutableSet()
         blocked.add(context.packageName)

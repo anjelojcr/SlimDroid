@@ -7,6 +7,7 @@ import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -97,14 +99,17 @@ import dev.anjelojcr.slimdroid.R
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.DebloatFilterEngine
 import dev.anjelojcr.slimdroid.core.DebloatManager
+import dev.anjelojcr.slimdroid.core.DebloatProtection
 import dev.anjelojcr.slimdroid.core.DebloatRemoteList
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.data.AdbCommandMode
 import dev.anjelojcr.slimdroid.data.BackendStatus
+import dev.anjelojcr.slimdroid.data.DebloatActionResult
 import dev.anjelojcr.slimdroid.data.DebloatAppInfo
 import dev.anjelojcr.slimdroid.data.DebloatConfirmation
 import dev.anjelojcr.slimdroid.data.DebloatFilters
 import dev.anjelojcr.slimdroid.data.DebloatGroup
+import dev.anjelojcr.slimdroid.data.DebloatOutcome
 import dev.anjelojcr.slimdroid.data.DebloatRisk
 import dev.anjelojcr.slimdroid.data.DebloatState
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
@@ -141,6 +146,7 @@ fun DebloaterScreen(
 
     var detailApp by remember { mutableStateOf<DebloatAppInfo?>(null) }
     var pendingConfirm by remember { mutableStateOf<DebloatConfirmation?>(null) }
+    var failedActions by remember { mutableStateOf<List<Pair<DebloatAppInfo, DebloatActionResult>>>(emptyList()) }
     var showRestoreAllConfirm by remember { mutableStateOf(false) }
     var showSetupDialog by remember { mutableStateOf(false) }
     var adbDialogTarget by remember { mutableStateOf<Pair<List<String>, AdbCommandMode>?>(null) }
@@ -273,7 +279,7 @@ fun DebloaterScreen(
         }
     }
 
-    fun runBatchAction(targets: List<DebloatAppInfo>, disableOnly: Boolean) {
+    fun runBatchAction(targets: List<DebloatAppInfo>, disableOnly: Boolean, forceRemove: Boolean = false) {
         if (targets.isEmpty() || isBusy) return
         if (!hasPrivilege) {
             Toast.makeText(context, R.string.toast_requires_privilege, Toast.LENGTH_LONG).show()
@@ -283,18 +289,39 @@ fun DebloaterScreen(
         }
         scope.launch {
             isBusy = true
-            val done = withContext(Dispatchers.IO) {
-                applyAction(context, targets, disableOnly)
+            val outcomes = withContext(Dispatchers.IO) {
+                applyActionDetailed(context, targets, disableOnly, forceRemove)
             }
             selectedPackages = emptySet()
             detailApp = null
             reloadAll(probeRoot = false)
             isBusy = false
-            Toast.makeText(
-                context,
-                context.getString(R.string.toast_action_done, done, targets.size),
-                Toast.LENGTH_SHORT
-            ).show()
+
+            val succeeded = outcomes.count { it.second.isSuccess }
+            val neutralized = outcomes.count { it.second.outcome == DebloatOutcome.FORCE_DISABLED_HIDDEN }
+            val failures = outcomes.filter { !it.second.isSuccess }
+
+            if (failures.isNotEmpty()) {
+                failedActions = failures
+            }
+
+            val toastMsg = when {
+                forceRemove && neutralized > 0 && succeeded == targets.size ->
+                    AppLocaleManager.tr(
+                        context,
+                        "ROM bloqueó uninstall: $neutralized app(s) neutralizada(s) a la fuerza (desactivada + ocultada)",
+                        "ROM blocked uninstall: $neutralized app(s) force-neutralized (disabled + hidden)"
+                    )
+                forceRemove && succeeded > 0 ->
+                    AppLocaleManager.tr(
+                        context,
+                        "Eliminación forzada aplicada a $succeeded de ${targets.size} paquete(s)",
+                        "Force removal applied to $succeeded of ${targets.size} package(s)"
+                    )
+                else ->
+                    context.getString(R.string.toast_action_done, succeeded, targets.size)
+            }
+            Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -674,6 +701,7 @@ fun DebloaterScreen(
     detailApp?.let { app ->
         DebloatDetailDialog(
             app = app,
+            isHardCritical = DebloatProtection.isHardCritical(app.packageName, context.packageName),
             onDismiss = { detailApp = null },
             onDisable = {
                 detailApp = null
@@ -682,6 +710,10 @@ fun DebloaterScreen(
             onRemove = {
                 detailApp = null
                 pendingConfirm = DebloatConfirmation(apps = listOf(app), disableOnly = false)
+            },
+            onForceRemove = {
+                detailApp = null
+                pendingConfirm = DebloatConfirmation(apps = listOf(app), disableOnly = false, forceRemove = true)
             },
             onRestore = { restoreSingle(app) },
             onExportApk = { exportApk(app) },
@@ -696,7 +728,7 @@ fun DebloaterScreen(
         )
     }
 
-    // Confirm Disable / Remove dialog
+    // Confirm Disable / Remove / Force Remove dialog
     pendingConfirm?.let { confirmation ->
         DebloatConfirmDialog(
             confirmation = confirmation,
@@ -704,7 +736,126 @@ fun DebloaterScreen(
             onConfirm = {
                 val toApply = confirmation
                 pendingConfirm = null
-                runBatchAction(toApply.apps, toApply.disableOnly)
+                runBatchAction(toApply.apps, toApply.disableOnly, toApply.forceRemove)
+            }
+        )
+    }
+
+    // Failure Recovery Dialog (shows real Android error + Force Remove escalation)
+    if (failedActions.isNotEmpty()) {
+        val currentFailures = failedActions
+        val forceableApps = currentFailures
+            .map { it.first }
+            .filter { !DebloatProtection.isHardCritical(it.packageName, context.packageName) }
+
+        AlertDialog(
+            onDismissRequest = { failedActions = emptyList() },
+            shape = RoundedCornerShape(28.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text(
+                    text = tr("No se pudo eliminar normalmente", "Normal removal failed"),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = tr(
+                            "Android o la ROM del fabricante bloqueó la desinstalación estándar. Aquí tienes el error exacto:",
+                            "Android or the OEM ROM blocked standard uninstall. Exact error reported:"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF0A101B),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            currentFailures.forEach { (app, res) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "• ${app.label} (${app.packageName})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFFF8FAFC),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = res.detail.ifBlank { res.outcome.name },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = Color(0xFFFCA5A5)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (forceableApps.isNotEmpty()) {
+                        Text(
+                            text = tr(
+                                "Puedes usar \"Eliminar a la fuerza (bajo tu riesgo)\": limpia datos, quita actualizaciones del sistema, reintenta desinstalar y si la ROM lo impide, desactiva + oculta + suspende la app.",
+                                "You can try \"Force Remove (At your own risk)\": clears data, strips system updates, retries aggressive uninstall, and if the ROM still blocks it, disables + hides + suspends the app."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (forceableApps.isNotEmpty()) {
+                    Button(
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        onClick = {
+                            failedActions = emptyList()
+                            pendingConfirm = DebloatConfirmation(
+                                apps = forceableApps,
+                                disableOnly = false,
+                                forceRemove = true
+                            )
+                        }
+                    ) {
+                        Text(tr("Eliminar a la fuerza", "Force Remove"), maxLines = 1, softWrap = false)
+                    }
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            val pkgs = currentFailures.map { it.first.packageName }
+                            failedActions = emptyList()
+                            adbDialogTarget = pkgs to AdbCommandMode.REMOVE
+                        }
+                    ) {
+                        Text("ADB")
+                    }
+                    TextButton(onClick = { failedActions = emptyList() }) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                }
             }
         )
     }
@@ -1437,15 +1588,18 @@ private fun DebloatAppIcon(
 @Composable
 private fun DebloatDetailDialog(
     app: DebloatAppInfo,
+    isHardCritical: Boolean,
     onDismiss: () -> Unit,
     onDisable: () -> Unit,
     onRemove: () -> Unit,
+    onForceRemove: () -> Unit,
     onRestore: () -> Unit,
     onExportApk: () -> Unit,
     onCopyAdb: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1587,6 +1741,47 @@ private fun DebloatDetailDialog(
                         Text(stringResource(R.string.action_copy_adb))
                     }
                 }
+
+                if (app.state != DebloatState.REMOVED && !isHardCritical) {
+                    Surface(
+                        onClick = onForceRemove,
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("Eliminar a la fuerza (bajo tu riesgo)", "Force Remove (At your own risk)"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = tr(
+                                        "Limpia datos, quita parches del sistema, fuerza desinstalación u oculta/suspende si la ROM la bloquea",
+                                        "Clears data, strips system updates, forces uninstall or hides/suspends if ROM blocks it"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -1658,10 +1853,16 @@ private fun DebloatConfirmDialog(
 ) {
     val apps = confirmation.apps
     val single = apps.singleOrNull()
-    val hasUnsafe = apps.any { it.risk == DebloatRisk.UNSAFE }
+    val isForce = confirmation.forceRemove
+    val hasUnsafe = apps.any { it.risk == DebloatRisk.UNSAFE || it.isProtected }
     val hasUnrestorable = !confirmation.disableOnly && apps.any { !it.isRestorable }
+    var riskAccepted by remember(confirmation) { mutableStateOf(!isForce) }
 
     val title = when {
+        isForce && single != null ->
+            tr("¿Eliminar a la fuerza ${single.label}?", "Force remove ${single.label}?")
+        isForce ->
+            tr("¿Eliminar a la fuerza ${apps.size} apps?", "Force remove ${apps.size} apps?")
         confirmation.disableOnly && single != null ->
             stringResource(R.string.confirm_disable_title_single, single.label)
         confirmation.disableOnly ->
@@ -1674,8 +1875,9 @@ private fun DebloatConfirmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
         icon = {
-            if (hasUnsafe || hasUnrestorable) {
+            if (isForce || hasUnsafe || hasUnrestorable) {
                 Icon(
                     imageVector = Icons.Filled.Warning,
                     contentDescription = null,
@@ -1683,23 +1885,42 @@ private fun DebloatConfirmDialog(
                 )
             }
         },
-        title = { Text(title) },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 320.dp)
+                    .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = if (confirmation.disableOnly) {
-                        stringResource(R.string.confirm_disable_message)
-                    } else {
-                        stringResource(R.string.confirm_remove_message)
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                if (isForce) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = tr(
+                                "MODO AGRESIVO — BAJO TU PROPIO RIESGO: Se detendrá la app, se borrarán sus datos/actualizaciones del sistema y se forzará su eliminación (o desactivación + ocultado + suspensión si la ROM bloquea pm uninstall). Eliminar componentes críticos puede provocar fallos o reinicios.",
+                                "AGGRESSIVE MODE — AT YOUR OWN RISK: Force-stops the app, clears data & system updates, attempts escalated uninstall, and falls back to disable + hide + suspend if the ROM blocks pm uninstall. Removing critical components may cause crashes or bootloops."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = if (confirmation.disableOnly) {
+                            stringResource(R.string.confirm_disable_message)
+                        } else {
+                            stringResource(R.string.confirm_remove_message)
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
 
                 if (hasUnsafe) {
                     Text(
@@ -1725,11 +1946,38 @@ private fun DebloatConfirmDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (isForce) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { riskAccepted = !riskAccepted }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = riskAccepted,
+                            onCheckedChange = { riskAccepted = it }
+                        )
+                        Text(
+                            text = tr(
+                                "Entiendo los riesgos y continúo bajo mi propia responsabilidad",
+                                "I understand the risks and proceed at my own risk"
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
+                enabled = riskAccepted,
                 onClick = onConfirm,
+                shape = RoundedCornerShape(999.dp),
                 colors = if (confirmation.disableOnly) {
                     ButtonDefaults.buttonColors()
                 } else {
@@ -1740,10 +1988,10 @@ private fun DebloatConfirmDialog(
                 }
             ) {
                 Text(
-                    if (confirmation.disableOnly) {
-                        stringResource(R.string.action_disable)
-                    } else {
-                        stringResource(R.string.action_remove)
+                    when {
+                        isForce -> tr("Forzar eliminación", "Force Remove")
+                        confirmation.disableOnly -> stringResource(R.string.action_disable)
+                        else -> stringResource(R.string.action_remove)
                     }
                 )
             }
@@ -1756,21 +2004,20 @@ private fun DebloatConfirmDialog(
     )
 }
 
-private fun applyAction(
+private fun applyActionDetailed(
     context: Context,
     targets: List<DebloatAppInfo>,
-    disableOnly: Boolean
-): Int {
-    var done = 0
-    for (app in targets) {
-        val ok = if (disableOnly) {
-            DebloatManager.disable(context, app)
-        } else {
-            DebloatManager.remove(context, app)
+    disableOnly: Boolean,
+    forceRemove: Boolean
+): List<Pair<DebloatAppInfo, DebloatActionResult>> {
+    return targets.map { app ->
+        val result = when {
+            forceRemove -> DebloatManager.forceRemoveDetailed(context, app)
+            disableOnly -> DebloatManager.disableDetailed(context, app)
+            else -> DebloatManager.removeDetailed(context, app)
         }
-        if (ok) done++
+        app to result
     }
-    return done
 }
 
 private fun copyToClipboard(context: Context, text: String) {
