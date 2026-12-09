@@ -98,7 +98,9 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeDashboardScreen() {
+fun HomeDashboardScreen(
+    onOpenRamAnalyzer: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -202,10 +204,11 @@ fun HomeDashboardScreen() {
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         MetricBadgeTile(
-                            label = "RAM ${tr("libre", "free")}",
+                            label = tr("RAM libre (ver apps)", "Free RAM (tap)"),
                             value = "${metrics.availRamMb} MB",
                             icon = Icons.Filled.Memory,
                             accent = CategoryAccents.Performance,
+                            onClick = onOpenRamAnalyzer,
                             modifier = Modifier.weight(1f)
                         )
                         MetricBadgeTile(

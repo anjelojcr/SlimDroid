@@ -113,6 +113,7 @@ import dev.anjelojcr.slimdroid.ui.screens.PermissionsScreen
 import dev.anjelojcr.slimdroid.ui.screens.ProcessMonitorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ProfilesScreen
 import dev.anjelojcr.slimdroid.ui.screens.QsTilesScreen
+import dev.anjelojcr.slimdroid.ui.screens.RamAnalyzerScreen
 import dev.anjelojcr.slimdroid.ui.screens.RefreshRateScreen
 import dev.anjelojcr.slimdroid.ui.screens.SaveToDeviceScreen
 import dev.anjelojcr.slimdroid.ui.screens.ScreenshotActionsScreen
@@ -347,6 +348,7 @@ fun SlimDroidRoot(
                     ToolRoute.GAME_MODE -> GameModeScreen()
                     ToolRoute.OPTIMIZER -> OptimizerScreen()
                     ToolRoute.PROCESS_MONITOR -> ProcessMonitorScreen()
+                    ToolRoute.RAM_ANALYZER -> RamAnalyzerScreen()
 
                     // Device
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()
@@ -369,7 +371,9 @@ fun SlimDroidRoot(
                 }
             } else {
                 when (currentTab) {
-                    MainTab.HOME -> HomeDashboardScreen()
+                    MainTab.HOME -> HomeDashboardScreen(
+                        onOpenRamAnalyzer = { activeTool = ToolRoute.RAM_ANALYZER }
+                    )
                     MainTab.MAINTENANCE -> MaintenanceScreen(
                         onOpenExclusions = {
                             openExclusionsTab = true
@@ -377,6 +381,9 @@ fun SlimDroidRoot(
                         },
                         onOpenWhatsAppCleaner = {
                             activeTool = ToolRoute.WHATSAPP_CLEANER
+                        },
+                        onOpenRamAnalyzer = {
+                            activeTool = ToolRoute.RAM_ANALYZER
                         }
                     )
                     MainTab.SYSTEM_METER -> OptimizerScreen()

@@ -317,6 +317,11 @@ enum class ToolRoute(
         "Real-time CPU & RAM per process with 1-tap stop", "Uso en vivo de CPU y RAM por proceso con detención en 1 toque",
         ToolCategory.DISPLAY_PERF, Icons.Filled.Speed
     ),
+    RAM_ANALYZER(
+        "Deep RAM Analyzer", "Analizador profundo de RAM",
+        "See why RAM is used (Kernel, OS, Cache) & top MB apps", "Ve en qué se van tus GB de RAM y qué apps consumen más MB",
+        ToolCategory.DISPLAY_PERF, Icons.Filled.Memory
+    ),
 
     // 6. Dispositivo (1)
     DEVICE_CHECK(

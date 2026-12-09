@@ -469,3 +469,292 @@ class ScheduledMaintenanceReceiver : BroadcastReceiver() {
         }.start()
     }
 }
+
+data class AppRamConsumer(
+    val packageName: String,
+    val label: String,
+    val totalPssMb: Float,
+    val processCount: Int,
+    val isSystemApp: Boolean,
+    val isCachedOnly: Boolean
+)
+
+data class RamDeepReport(
+    val totalRamMb: Long,
+    val kernelAndHardwareMb: Long,
+    val systemAndPersistentMb: Long,
+    val activeAppsMb: Long,
+    val cachedReclaimableMb: Long,
+    val trulyFreeMb: Long,
+    val zramPhysicalMb: Long,
+    val zramSwapUsedMb: Long,
+    val privilegedSource: Boolean,
+    val topConsumers: List<AppRamConsumer>
+) {
+    val availableTotalMb: Long get() = cachedReclaimableMb + trulyFreeMb
+    val usedTotalMb: Long get() = (totalRamMb - availableTotalMb).coerceAtLeast(0L)
+}
+
+internal data class RawMeminfoParsed(
+    val totalKb: Long,
+    val freePureKb: Long,
+    val cachedKb: Long,
+    val kernelKb: Long,
+    val zramPhysKb: Long,
+    val zramSwapKb: Long,
+    val processPssKb: Map<String, Pair<Long, Int>>,
+    val cachedPkgs: Set<String>
+)
+
+object RamAnalyzerManager {
+    private val procLineRegex = Regex("^\\s*([0-9.,]+)\\s*[kK][bB]?\\s*:\\s*([^\\s(]+)(?:\\s*\\(pid\\s*\\d+[^)]*\\))?.*$")
+    private val kbNumberRegex = Regex("([0-9][0-9.,]*)\\s*[kK][bB]?")
+    private val knownSubprocessSuffixes = listOf(".persistent", ".unstable", ".remote", ".ucs")
+
+    internal fun normalizeProcessToPackage(procName: String): String {
+        var base = procName.trim().substringBefore(':')
+        for (suffix in knownSubprocessSuffixes) {
+            if (base.endsWith(suffix) && base.count { it == '.' } >= 3) {
+                base = base.removeSuffix(suffix)
+                break
+            }
+        }
+        return base
+    }
+
+    internal fun parseKbToken(token: String): Long {
+        val digitsOnly = token.replace(",", "").replace(".", "").trim()
+        return digitsOnly.toLongOrNull() ?: 0L
+    }
+
+    internal fun parseDumpsysMeminfo(raw: String): RawMeminfoParsed? {
+        if (raw.isBlank()) return null
+        val pkgTotals = LinkedHashMap<String, Pair<Long, Int>>()
+        val cachedCandidates = HashSet<String>()
+        val activeCandidates = HashSet<String>()
+
+        var section = ""
+        var currentOomBucket = ""
+        var totalKb = 0L
+        var freePureKb = 0L
+        var cachedKb = 0L
+        var kernelKb = 0L
+        var lostKb = 0L
+        var zramPhysKb = 0L
+        var zramSwapKb = 0L
+
+        for (line in raw.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+
+            when {
+                trimmed.startsWith("Total PSS by process", ignoreCase = true) -> {
+                    section = "PROCESS"
+                    continue
+                }
+                trimmed.startsWith("Total PSS by OOM adjustment", ignoreCase = true) -> {
+                    section = "OOM"
+                    continue
+                }
+                trimmed.startsWith("Total PSS by category", ignoreCase = true) -> {
+                    section = "CATEGORY"
+                    continue
+                }
+                trimmed.startsWith("Total RAM:", ignoreCase = true) -> {
+                    section = "SUMMARY"
+                    totalKb = kbNumberRegex.find(trimmed)?.groupValues?.get(1)?.let(::parseKbToken) ?: 0L
+                    continue
+                }
+            }
+
+            if (section == "PROCESS") {
+                val m = procLineRegex.matchEntire(line) ?: continue
+                val kb = parseKbToken(m.groupValues[1])
+                val procName = m.groupValues[2].trim()
+                if (kb <= 0L || procName.isEmpty()) continue
+                val basePkg = normalizeProcessToPackage(procName)
+                val prev = pkgTotals[basePkg]
+                pkgTotals[basePkg] = if (prev == null) (kb to 1) else ((prev.first + kb) to (prev.second + 1))
+            } else if (section == "OOM") {
+                if (!line.startsWith(" ") && !line.startsWith("\t")) continue
+                val m = procLineRegex.matchEntire(line)
+                if (m != null) {
+                    val procName = m.groupValues[2].trim()
+                    val isBucketHeader = line.indexOf(':') == line.lastIndex ||
+                        (!procName.contains('.') && !line.contains("(pid", ignoreCase = true))
+                    if (isBucketHeader) {
+                        currentOomBucket = procName.lowercase(Locale.ROOT)
+                    } else {
+                        val basePkg = normalizeProcessToPackage(procName)
+                        if (currentOomBucket.contains("cached") || currentOomBucket.contains("previous")) {
+                            cachedCandidates.add(basePkg)
+                        } else {
+                            activeCandidates.add(basePkg)
+                        }
+                    }
+                }
+            } else if (section == "SUMMARY" || trimmed.startsWith("Free RAM:") || trimmed.startsWith("Used RAM:") || trimmed.startsWith("Lost RAM:") || trimmed.startsWith("ZRAM:")) {
+                when {
+                    trimmed.startsWith("Free RAM:", ignoreCase = true) -> {
+                        val nums = kbNumberRegex.findAll(trimmed).map { parseKbToken(it.groupValues[1]) }.toList()
+                        // Format: Free RAM: TOTAL (cached_pss + cached_kernel + free)
+                        if (nums.size >= 4) {
+                            cachedKb = nums[1] + nums[2]
+                            freePureKb = nums[3]
+                        } else if (nums.isNotEmpty()) {
+                            freePureKb = nums[0]
+                        }
+                    }
+                    trimmed.startsWith("Used RAM:", ignoreCase = true) -> {
+                        val nums = kbNumberRegex.findAll(trimmed).map { parseKbToken(it.groupValues[1]) }.toList()
+                        // Format: Used RAM: TOTAL (used_pss + kernel)
+                        if (nums.size >= 3) {
+                            kernelKb = nums[2]
+                        }
+                    }
+                    trimmed.startsWith("Lost RAM:", ignoreCase = true) -> {
+                        lostKb = kbNumberRegex.find(trimmed)?.groupValues?.get(1)?.let(::parseKbToken) ?: 0L
+                    }
+                    trimmed.startsWith("ZRAM:", ignoreCase = true) -> {
+                        val nums = kbNumberRegex.findAll(trimmed).map { parseKbToken(it.groupValues[1]) }.toList()
+                        if (nums.size >= 2) {
+                            zramPhysKb = nums[0]
+                            zramSwapKb = nums[1]
+                        }
+                    }
+                }
+            }
+        }
+
+        if (totalKb <= 0L && pkgTotals.isEmpty()) return null
+        val cachedOnly = cachedCandidates - activeCandidates
+        return RawMeminfoParsed(
+            totalKb = totalKb,
+            freePureKb = freePureKb,
+            cachedKb = cachedKb,
+            kernelKb = kernelKb + lostKb.coerceAtLeast(0L) + zramPhysKb,
+            zramPhysKb = zramPhysKb,
+            zramSwapKb = zramSwapKb,
+            processPssKb = pkgTotals,
+            cachedPkgs = cachedOnly
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    fun analyze(context: Context): RamDeepReport {
+        val pm = context.packageManager
+        val appMap = runCatching {
+            pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS).associateBy { it.packageName }
+        }.getOrDefault(emptyMap())
+
+        val sysMetrics = SystemMetricsReader.read(context)
+        var parsed: RawMeminfoParsed? = null
+        if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
+            val res = CommandExecutor.execute(arrayOf("dumpsys", "meminfo"))
+            if (res.isSuccess) {
+                parsed = parseDumpsysMeminfo(res.output)
+            }
+        }
+
+        if (parsed != null) {
+            val totalMb = if (parsed.totalKb > 0) parsed.totalKb / 1024L else sysMetrics.totalRamMb
+            val consumers = parsed.processPssKb.entries.mapNotNull { (pkg, pair) ->
+                val mb = pair.first / 1024f
+                if (mb < 2f) return@mapNotNull null
+                val appInfo = appMap[pkg]
+                val isAndroidPkg = appInfo != null || (pkg.contains('.') && !pkg.startsWith("/"))
+                val isSys = when {
+                    appInfo != null -> (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    else -> true
+                }
+                val label = when {
+                    appInfo != null -> runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrDefault(pkg)
+                    pkg == "system" -> "Android System Server"
+                    pkg == "zygote64" || pkg == "zygote" -> "Android Zygote Runtime"
+                    pkg == "surfaceflinger" -> "SurfaceFlinger (Compositor)"
+                    isAndroidPkg -> pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+                    else -> "$pkg (Nativo)"
+                }
+                AppRamConsumer(
+                    packageName = pkg,
+                    label = label,
+                    totalPssMb = mb,
+                    processCount = pair.second,
+                    isSystemApp = isSys,
+                    isCachedOnly = pkg in parsed.cachedPkgs
+                )
+            }.sortedByDescending { it.totalPssMb }
+
+            val sysPssMb = consumers.filter { it.isSystemApp && !it.isCachedOnly }.sumOf { it.totalPssMb.toDouble() }.toLong()
+            val userActiveMb = consumers.filter { !it.isSystemApp && !it.isCachedOnly }.sumOf { it.totalPssMb.toDouble() }.toLong()
+            val cachedMb = if (parsed.cachedKb > 0) parsed.cachedKb / 1024L
+                else consumers.filter { it.isCachedOnly }.sumOf { it.totalPssMb.toDouble() }.toLong()
+            val freeMb = (parsed.freePureKb / 1024L).coerceAtLeast(120L)
+            val kernelMb = if (parsed.kernelKb > 0) (parsed.kernelKb / 1024L)
+                else (totalMb - sysPssMb - userActiveMb - cachedMb - freeMb).coerceAtLeast(300L)
+
+            return RamDeepReport(
+                totalRamMb = totalMb,
+                kernelAndHardwareMb = kernelMb,
+                systemAndPersistentMb = sysPssMb.coerceAtLeast(250L),
+                activeAppsMb = userActiveMb.coerceAtLeast(80L),
+                cachedReclaimableMb = cachedMb,
+                trulyFreeMb = freeMb,
+                zramPhysicalMb = parsed.zramPhysKb / 1024L,
+                zramSwapUsedMb = parsed.zramSwapKb / 1024L,
+                privilegedSource = true,
+                topConsumers = consumers.take(80)
+            )
+        }
+
+        // Unprivileged fallback using /proc/meminfo + ActivityManager
+        val memMap = HashMap<String, Long>()
+        runCatching {
+            File("/proc/meminfo").forEachLine { line ->
+                val parts = line.split(":")
+                if (parts.size == 2) {
+                    val key = parts[0].trim()
+                    val v = parts[1].replace(Regex("[^0-9]"), "").toLongOrNull() ?: 0L
+                    memMap[key] = v
+                }
+            }
+        }
+        val totalMb = ((memMap["MemTotal"] ?: (sysMetrics.totalRamMb * 1024L)) / 1024L).coerceAtLeast(1024L)
+        val freeMb = ((memMap["MemFree"] ?: 256_000L) / 1024L).coerceAtLeast(64L)
+        val cachedMb = (((memMap["Cached"] ?: 0L) + (memMap["Buffers"] ?: 0L)) / 1024L).coerceAtLeast(200L)
+        val kernelMb = (((memMap["Slab"] ?: 0L) + (memMap["KernelStack"] ?: 0L) + (memMap["PageTables"] ?: 0L)) / 1024L).coerceAtLeast(512L)
+        val swapTotal = memMap["SwapTotal"] ?: 0L
+        val swapFree = memMap["SwapFree"] ?: 0L
+        val swapUsedMb = ((swapTotal - swapFree).coerceAtLeast(0L)) / 1024L
+
+        val remainingUsed = (totalMb - freeMb - cachedMb - kernelMb).coerceAtLeast(400L)
+        val sysEst = (remainingUsed * 0.55).toLong()
+        val appsEst = (remainingUsed - sysEst).coerceAtLeast(100L)
+
+        val fallbackProcs = ProcessMonitorManager.readTopProcesses(40).map { p ->
+            val pkg = p.name.substringBefore(':')
+            val info = appMap[pkg]
+            AppRamConsumer(
+                packageName = pkg,
+                label = info?.let { runCatching { pm.getApplicationLabel(it).toString() }.getOrNull() } ?: p.name,
+                totalPssMb = p.rssMb,
+                processCount = 1,
+                isSystemApp = info == null || (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                isCachedOnly = false
+            )
+        }.sortedByDescending { it.totalPssMb }
+
+        return RamDeepReport(
+            totalRamMb = totalMb,
+            kernelAndHardwareMb = kernelMb,
+            systemAndPersistentMb = sysEst,
+            activeAppsMb = appsEst,
+            cachedReclaimableMb = cachedMb,
+            trulyFreeMb = freeMb,
+            zramPhysicalMb = swapUsedMb / 3L,
+            zramSwapUsedMb = swapUsedMb,
+            privilegedSource = false,
+            topConsumers = fallbackProcs
+        )
+    }
+}

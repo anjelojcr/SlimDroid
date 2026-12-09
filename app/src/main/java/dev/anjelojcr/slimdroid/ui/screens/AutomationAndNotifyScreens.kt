@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,10 +28,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -49,18 +55,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import dev.anjelojcr.slimdroid.BuildConfig
 import dev.anjelojcr.slimdroid.R
 import dev.anjelojcr.slimdroid.core.AppLanguage
@@ -69,6 +78,7 @@ import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.core.UpdateCheckResult
 import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
+import dev.anjelojcr.slimdroid.data.BackendStatus
 import dev.anjelojcr.slimdroid.service.ForegroundAppWatcherService
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.SetupHelper
@@ -88,8 +98,13 @@ import dev.anjelojcr.slimdroid.tools.SystemResetManager
 import dev.anjelojcr.slimdroid.tools.TerminalHistoryStore
 import dev.anjelojcr.slimdroid.tools.TerminalPreset
 import dev.anjelojcr.slimdroid.tools.TerminalPresetManager
+import dev.anjelojcr.slimdroid.ui.components.AppIconView
+import dev.anjelojcr.slimdroid.ui.components.SectionHeader
 import dev.anjelojcr.slimdroid.ui.components.StatusPill
 import dev.anjelojcr.slimdroid.ui.components.StatusTone
+import dev.anjelojcr.slimdroid.ui.components.ToolIconBadge
+import dev.anjelojcr.slimdroid.ui.java.ShellConsoleHeaderView
+import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,23 +125,36 @@ fun ProfilesScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            SectionHeader(
+                title = tr("Perfiles y automatización", "System Profiles & Auto-Actions"),
+                subtitle = tr("Aplica configuraciones completas en 1 toque o automatiza reglas por app.", "Apply multi-setting system presets in 1 tap or automate per-app rules."),
+                icon = Icons.Filled.Tune,
+                accent = CategoryAccents.Automation
+            )
+        }
+
+        item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (watcherRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    ToolIconBadge(icon = Icons.Filled.AutoAwesome, accent = CategoryAccents.Automation)
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(tr("Acciones automáticas en primer plano", "Foreground App Auto-Actions"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
                             tr(
-                                "Servicio en segundo plano que aplica Hz por app, DPI por app, cierre forzado y autorevocación de permisos.",
-                                "Background watcher applying per-app Refresh Rate, per-app DPI, Auto Force-Stop & Auto Permission Revoke."
+                                "Aplica Hz por app, DPI por app, recongelado automático, cierre forzado y permisos.",
+                                "Applies per-app Hz, per-app DPI, auto-refreeze, force-stop & permission revoke."
                             ),
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
@@ -168,17 +196,26 @@ fun ProfilesScreen() {
         }
 
         items(profiles, key = { it.id }) { profile ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            profile.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        )
+                        ) {
+                            ToolIconBadge(icon = Icons.Filled.Tune, accent = CategoryAccents.Apps, size = 34.dp, iconSize = 17.dp)
+                            Text(
+                                profile.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Button(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -290,23 +327,36 @@ fun TerminalScreen() {
     )
     var commandInput by remember { mutableStateOf("") }
     var output by remember(welcomeText) { mutableStateOf(welcomeText) }
+    var lastExitCode by remember { mutableIntStateOf(0) }
+    var lastExecutedCmd by remember { mutableStateOf("ready") }
     var running by remember { mutableStateOf(false) }
     var presets by remember { mutableStateOf(TerminalPresetManager.getAll(context)) }
     var history by remember { mutableStateOf(TerminalHistoryStore.getAll(context)) }
     var showSavePreset by remember { mutableStateOf(false) }
 
+    val backendStatus = remember { CommandExecutor.resolveStatus(checkRoot = false) }
+    val hasPriv = backendStatus != BackendStatus.ADB_ONLY
+    val engineBadge = when (backendStatus) {
+        BackendStatus.SHIZUKU_ROOT -> "SHIZUKU · ROOT"
+        BackendStatus.SHIZUKU_ADB -> "SHIZUKU · ADB"
+        BackendStatus.DIRECT_ROOT -> "ROOT · SU"
+        BackendStatus.ADB_ONLY -> "ADB ONLY"
+    }
+    val promptChar = if (backendStatus == BackendStatus.DIRECT_ROOT || backendStatus == BackendStatus.SHIZUKU_ROOT) "#" else "$"
+
     fun exec(cmd: String) {
         if (cmd.isBlank() || running) return
         history = TerminalHistoryStore.record(context, cmd)
+        lastExecutedCmd = cmd
         scope.launch {
             running = true
             val res = withContext(Dispatchers.IO) {
                 CommandExecutor.execute(arrayOf("sh", "-c", cmd))
             }
             running = false
+            lastExitCode = res.exitCode
             output = buildString {
-                appendLine("$ $cmd")
-                appendLine("[exit ${res.exitCode}]")
+                appendLine("$promptChar $cmd")
                 append(res.output.ifBlank { AppLocaleManager.tr(context, "(sin salida)", "(no output)") })
             }
         }
@@ -317,13 +367,41 @@ fun TerminalScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Native Java Canvas Cyber-Console Header
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AndroidView(
+                factory = { ctx -> ShellConsoleHeaderView(ctx) },
+                update = { view ->
+                    view.setStatus(
+                        engineBadge,
+                        "slimdroid@android:/ $promptChar $lastExecutedCmd",
+                        hasPriv
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(78.dp)
+            )
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = commandInput,
                         onValueChange = { commandInput = it },
-                        label = { Text(tr("Comando Shell (Shizuku / Root)", "Shell command (Shizuku / Root)")) },
+                        prefix = {
+                            Text(
+                                "$promptChar ",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        placeholder = { Text(tr("Escribe comando (pm, dumpsys, settings)…", "Enter command (pm, dumpsys, settings)…")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -350,7 +428,7 @@ fun TerminalScreen() {
                         TerminalPresetManager.quickSuggestions.forEach { (cmd, label) ->
                             AssistChip(
                                 onClick = { commandInput = cmd },
-                                label = { Text(label) }
+                                label = { Text(label, maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -358,31 +436,47 @@ fun TerminalScreen() {
             }
         }
 
+        // Dark Console Output Window
         item {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = Color(0xFF0A101B),
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Salida", "Output"), style = MaterialTheme.typography.labelLarge)
-                        Row {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                tr("CONSOLA", "STDOUT"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF94A3B8)
+                            )
+                            StatusPill(
+                                label = "EXIT $lastExitCode",
+                                tone = if (lastExitCode == 0) StatusTone.ACTIVE else StatusTone.DANGER
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = {
                                 val cm = context.getSystemService(ClipboardManager::class.java)
                                 cm?.setPrimaryClip(ClipData.newPlainText("Shell Output", output))
                                 Toast.makeText(context, AppLocaleManager.tr(context, "Salida copiada", "Copied output"), Toast.LENGTH_SHORT).show()
-                            }) { Icon(Icons.Filled.ContentCopy, contentDescription = tr("Copiar", "Copy")) }
-                            TextButton(onClick = { output = "" }) { Text(tr("Limpiar", "Clear")) }
+                            }) { Icon(Icons.Filled.ContentCopy, contentDescription = tr("Copiar", "Copy"), tint = Color(0xFF94A3B8)) }
+                            TextButton(onClick = { output = ""; lastExitCode = 0 }) {
+                                Text(tr("Limpiar", "Clear"), color = Color(0xFF38BDF8), maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                     Text(
                         text = output,
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFE2E8F0),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 120.dp, max = 280.dp)
+                            .heightIn(min = 130.dp, max = 300.dp)
                             .verticalScroll(rememberScrollState())
                     )
                 }
@@ -425,18 +519,22 @@ fun TerminalScreen() {
         item { Text(tr("Comandos guardados", "Saved Terminal Presets"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
 
         items(presets, key = { it.id }) { preset ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    ToolIconBadge(icon = Icons.Filled.Terminal, accent = CategoryAccents.Apps, size = 36.dp, iconSize = 18.dp)
                     Column(Modifier.weight(1f).padding(end = 6.dp)) {
                         Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(preset.command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { commandInput = preset.command; exec(preset.command) }) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = tr("Ejecutar", "Run"))
+                        Icon(Icons.Filled.PlayArrow, contentDescription = tr("Ejecutar", "Run"), tint = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = {
                         presets = presets.filterNot { it.id == preset.id }
@@ -485,9 +583,19 @@ fun NotifyHubScreen() {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            SectionHeader(
+                title = tr("Centro de notificaciones", "Notification Hub"),
+                subtitle = tr("Reglas por app/palabra clave, destello en pantalla o linterna e historial local.", "Per-app/keyword rules, screen/torch flash & incoming notification history."),
+                icon = Icons.Filled.NotificationsActive,
+                accent = CategoryAccents.Automation
+            )
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Centro de notificaciones (Reglas, Flash, Encendido e Historial)", "Notification Hub (Rules, Flash, Wake & Log)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -523,7 +631,10 @@ fun NotifyHubScreen() {
 
         if (!showLogsTab) {
             items(rules, key = { it.id }) { rule ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -556,11 +667,21 @@ fun NotifyHubScreen() {
                 }
             }
             items(logs) { log ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(log.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(log.text, style = MaterialTheme.typography.bodySmall)
-                        Text("${log.packageName}${log.matchedRule?.let { " · ${tr("Regla", "Rule")}: $it" } ?: ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AppIconView(packageName = log.packageName, size = 36.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(log.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(log.text, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text("${log.packageName}${log.matchedRule?.let { " · ${tr("Regla", "Rule")}: $it" } ?: ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

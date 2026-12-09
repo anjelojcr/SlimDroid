@@ -13,7 +13,7 @@ Complete **Android System Toolbox** (50+ tools) featuring a **Material 3 Express
 
 ## Download & Install
 
-1. Download the signed **`SlimDroid-v3.2.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`SlimDroid-v3.3.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(If you already have `v2.0.1`+ installed, update directly inside SlimDroid using the built-in updater).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
@@ -21,12 +21,12 @@ Complete **Android System Toolbox** (50+ tools) featuring a **Material 3 Express
 
 ### Main Tabs (Scrollable Material 3 Floating Dock)
 - **Home**: Live device telemetry (free RAM, Battery %/°C, Hz & DPI), quick-action icon grid (Caffeine, AOD, Game, RAM, SystemUI, Rotation), Animation Scales with **live interactive speed preview**, and Display Width (DPI).
-- **Maintenance**: 1-tap **Quick Clean**, **Scheduled Maintenance** (daily or on screen-off), **Also refresh media library**, **Clear cache of all apps**, **Close background apps**, **Exclusions list**, and **WhatsApp Cleaner**.
+- **Maintenance**: 1-tap **Quick Clean**, **Deep RAM Analyzer (`dumpsys meminfo`)** with native Java segmented gauge (`Kernel/ZRAM`, `System`, `Apps`, `Cache`, `Free`) and per-app MB ranking, **Scheduled Maintenance**, **Also refresh media library**, **Clear cache**, **Close background apps**, **Exclusions list**, and **WhatsApp Cleaner**.
 - **System Meter**: Customizable floating HUD (persisted drag position, opacity, text size, **click-through** game mode & automatic screen-off pause) with 8 live metrics: **FPS**, **CPU Freq/Temp**, **GPU Freq**, **RAM**, and **Battery (%/°C/mA)**.
 - **Developer**: *Developer Options* (**USB Debugging**, **Wireless Debugging**, **Sensors Off**), *Apps* (**Don't keep activities**, **Background process limit**), and *Input & Drawing* (**Show taps**, **Pointer location**, **Layout bounds**, **GPU Profile**, **Force RTL**).
 - **Tools**: 8 color-coded categories with real icons, instant search, **full-screen UAD-ng Debloater** (risk/state/group filters & **JSON Preset Export/Import**), **App Freezer (Hail/IceBox)** with auto-refreeze home shortcuts, and **Live Process Monitor (CPU/RAM)**.
-- **Battery**: Battery diagnostics & charge threshold alerts, Doze/Saver presets & 10 power policies, Doze Whitelist, and Alarm Revealer.
-- **Shell**: Privileged Shell Terminal with **recent command history**, System Profiles + power-aware Foreground Watcher, and Notification Hub.
+- **Battery**: Native Java 270° animated circular arc gauge, live electrical telemetry (Temperature, Current mA, Voltage & Power in Watts), charge alerts, Doze/Saver presets, Doze Whitelist with visual app picker, and Alarm Revealer.
+- **Shell**: Cyber-console Terminal with native Java header, `EXIT` badge, **recent command history**, System Profiles + power-aware Foreground Watcher, and Notification Hub.
 - **Extras**: **Home Screen Widget** (live RAM/Battery & 1-tap Quick Clean), **10 custom Quick Settings Tile icons**, **Auto-Start on Boot**, and **Visual App Pickers** for per-app Hz & DPI.
 
 ### Tools Categories

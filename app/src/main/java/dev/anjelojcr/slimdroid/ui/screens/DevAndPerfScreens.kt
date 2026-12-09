@@ -564,7 +564,8 @@ fun OptimizerScreen() {
 @Composable
 fun MaintenanceScreen(
     onOpenExclusions: () -> Unit,
-    onOpenWhatsAppCleaner: () -> Unit
+    onOpenWhatsAppCleaner: () -> Unit,
+    onOpenRamAnalyzer: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -675,6 +676,18 @@ fun MaintenanceScreen(
                     }
                 }
             }
+        }
+
+        // Action 0: Deep RAM Usage Analyzer
+        item {
+            MaintenanceActionCard(
+                title = tr("¿Qué apps consumen mi RAM?", "What Is Using My RAM?"),
+                subtitle = tr("Desglose exacto de tus GB (Kernel, Sistema, Caché y ranking MB por app)", "Deep dumpsys meminfo breakdown (Kernel, OS, Cache & per-app MB ranking)"),
+                icon = Icons.Filled.Memory,
+                accent = CategoryAccents.Performance,
+                enabled = true,
+                onClick = onOpenRamAnalyzer
+            )
         }
 
         // Toggle: Actualizar también la biblioteca multimedia
