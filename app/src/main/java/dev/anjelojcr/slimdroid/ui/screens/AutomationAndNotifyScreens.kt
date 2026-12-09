@@ -306,13 +306,13 @@ fun ProfilesScreen() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TerminalScreen() {
+fun TerminalScreen(initialBackendStatus: BackendStatus? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val welcomeText = tr(
-        "Shell privilegiado de SlimDroid listo.\nEscribe cualquier comando Android (pm, am, wm, settings, dumpsys, getprop)…",
-        "SlimDroid Privileged Shell ready.\nEnter any Android command (pm, am, wm, settings, dumpsys, getprop)…"
+        "Shell privilegiado de DroidForge listo.\nEscribe cualquier comando Android (pm, am, wm, settings, dumpsys, getprop)…",
+        "DroidForge Privileged Shell ready.\nEnter any Android command (pm, am, wm, settings, dumpsys, getprop)…"
     )
     var commandInput by remember { mutableStateOf("") }
     var output by remember(welcomeText) { mutableStateOf(welcomeText) }
@@ -323,7 +323,9 @@ fun TerminalScreen() {
     var history by remember { mutableStateOf(TerminalHistoryStore.getAll(context)) }
     var showSavePreset by remember { mutableStateOf(false) }
 
-    val backendStatus = remember { CommandExecutor.resolveStatus(checkRoot = false) }
+    val backendStatus = remember(initialBackendStatus) {
+        initialBackendStatus ?: CommandExecutor.resolveStatus(checkRoot = false)
+    }
     val hasPriv = backendStatus != BackendStatus.ADB_ONLY
     val engineBadge = when (backendStatus) {
         BackendStatus.SHIZUKU_ROOT -> "SHIZUKU · ROOT"
@@ -363,7 +365,7 @@ fun TerminalScreen() {
                 update = { view ->
                     view.setStatus(
                         engineBadge,
-                        "slimdroid@android:/ $promptChar $lastExecutedCmd",
+                        "droidforge@android:/ $promptChar $lastExecutedCmd",
                         hasPriv
                     )
                 },
@@ -828,11 +830,11 @@ fun QsTilesScreen() {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("10 Tiles de Ajustes Rápidos integrados", "10 Built-in Quick Settings Tiles"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("12 Tiles de Ajustes Rápidos integrados", "12 Built-in Quick Settings Tiles"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         tr(
-                            "Desliza el panel de Ajustes Rápidos de Android y pulsa Editar para añadir los tiles de SlimDroid: Cafeína, Pantalla siempre activa, Modo Juego, Reiniciar SystemUI, Captura, Modo de sonido, Preset de animación, Ancho de pantalla, Perfil del sistema y Shell rápido.",
-                            "Pull down your Android Quick Settings shade and tap Edit to add SlimDroid tiles: Caffeine, Always-On Display, Game Mode, Restart SystemUI, Screenshot, Sound Mode, Animation Preset, Display Width, System Profile, and Quick Shell."
+                            "Desliza el panel de Ajustes Rápidos de Android y pulsa Editar para añadir los tiles de DroidForge: Cafeína, Pantalla siempre activa, Modo Juego, Reiniciar SystemUI, Captura, Modo de sonido, Preset de animación, Ancho de pantalla, Perfil del sistema, Shell rápido, Límites de diseño y Guías/Regla.",
+                            "Pull down your Android Quick Settings shade and tap Edit to add DroidForge tiles: Caffeine, Always-On Display, Game Mode, Restart SystemUI, Screenshot, Sound Mode, Animation Preset, Display Width, System Profile, Quick Shell, Layout Bounds, and Grid Guides."
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

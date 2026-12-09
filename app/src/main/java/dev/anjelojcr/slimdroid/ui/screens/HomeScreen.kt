@@ -120,9 +120,9 @@ fun HomeDashboardScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var windowScale by remember { mutableFloatStateOf(SystemSettingsManager.getWindowScale(context)) }
-    var transitionScale by remember { mutableFloatStateOf(SystemSettingsManager.getTransitionScale(context)) }
-    var animatorScale by remember { mutableFloatStateOf(SystemSettingsManager.getAnimatorScale(context)) }
+    var windowScale by remember { mutableFloatStateOf(1f) }
+    var transitionScale by remember { mutableFloatStateOf(1f) }
+    var animatorScale by remember { mutableFloatStateOf(1f) }
     var animPresets by remember { mutableStateOf(SystemSettingsManager.getAnimationPresets(context)) }
     var showSaveAnimDialog by remember { mutableStateOf(false) }
     var previewToggled by remember { mutableStateOf(false) }
@@ -132,20 +132,31 @@ fun HomeDashboardScreen(
     var widthPresets by remember { mutableStateOf(SystemSettingsManager.getWidthPresets(context)) }
     var showSaveWidthDialog by remember { mutableStateOf(false) }
 
-    var aodEnabled by remember { mutableStateOf(AlwaysOnDisplayManager.isEnabled(context)) }
+    var aodEnabled by remember { mutableStateOf(false) }
     var caffeineActive by remember { mutableStateOf(CaffeineManager.isActive()) }
     var gameModeActive by remember { mutableStateOf(GameModeController.isActive(context)) }
 
-    var metrics by remember { mutableStateOf(SystemMetricsReader.read(context)) }
-    var batterySnap by remember { mutableStateOf(BatteryHealthManager.read(context)) }
-    var storageFreeTotal by remember { mutableStateOf(StorageAnalyzerManager.quickSummary()) }
+    var metrics by remember { mutableStateOf(SystemMetricsReader.readFastRamOnly(context)) }
+    var batterySnap by remember { mutableStateOf(BatteryHealthManager.readFastLocal(context)) }
+    var storageFreeTotal by remember { mutableStateOf(StorageAnalyzerManager.cachedQuickSummary) }
     val activeHz = remember { RefreshRateManager.getActiveRate(context).toInt() }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            metrics = SystemMetricsReader.read(context)
-            batterySnap = BatteryHealthManager.read(context)
-            storageFreeTotal = StorageAnalyzerManager.quickSummary()
+            val w = SystemSettingsManager.getWindowScale(context)
+            val t = SystemSettingsManager.getTransitionScale(context)
+            val a = SystemSettingsManager.getAnimatorScale(context)
+            val aod = AlwaysOnDisplayManager.isEnabled(context)
+            val m = SystemMetricsReader.read(context)
+            val b = BatteryHealthManager.readFastLocal(context)
+            val st = StorageAnalyzerManager.quickSummary()
+            windowScale = w
+            transitionScale = t
+            animatorScale = a
+            aodEnabled = aod
+            metrics = m
+            batterySnap = b
+            storageFreeTotal = st
         }
     }
 

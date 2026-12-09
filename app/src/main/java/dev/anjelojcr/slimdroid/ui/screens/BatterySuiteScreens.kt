@@ -96,7 +96,7 @@ fun BatteryHealthScreen() {
     val scope = rememberCoroutineScope()
     val darkTheme = isSystemInDarkTheme()
 
-    var snap by remember { mutableStateOf(BatteryHealthManager.read(context)) }
+    var snap by remember { mutableStateOf(BatteryHealthManager.readFastLocal(context)) }
     var alertEnabled by remember { mutableStateOf(BatteryAlertPrefs.isEnabled(context)) }
     var lowPct by remember { mutableIntStateOf(BatteryAlertPrefs.getLowThreshold(context)) }
     var highPct by remember { mutableIntStateOf(BatteryAlertPrefs.getHighThreshold(context)) }
@@ -297,10 +297,16 @@ fun BatteryTweaksScreen() {
     val scope = rememberCoroutineScope()
     val es = isSpanishUi()
 
-    var currentDoze by remember { mutableStateOf(BatteryTweaksManager.getDeviceIdleConstants(context)) }
-    var currentSaver by remember { mutableStateOf(BatteryTweaksManager.getBatterySaverConstants(context)) }
-    var policyStates by remember {
-        mutableStateOf(BatteryTweaksManager.policyItems.associate { it.key to BatteryTweaksManager.readPolicy(context, it) })
+    var currentDoze by remember { mutableStateOf<String?>(null) }
+    var currentSaver by remember { mutableStateOf<String?>(null) }
+    var policyStates by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            currentDoze = BatteryTweaksManager.getDeviceIdleConstants(context)
+            currentSaver = BatteryTweaksManager.getBatterySaverConstants(context)
+            policyStates = BatteryTweaksManager.policyItems.associate { it.key to BatteryTweaksManager.readPolicy(context, it) }
+        }
     }
 
     LazyColumn(

@@ -296,6 +296,52 @@ object DeveloperOptionsManager {
         return a && b
     }
 
+    data class DevPropsSnapshot(
+        val forceRtl: Boolean = false,
+        val layoutBounds: Boolean = false,
+        val gpuBars: Boolean = false,
+        val gpuOverdraw: Boolean = false,
+        val gpuViewUpdates: Boolean = false,
+        val forceMsaa: Boolean = false,
+        val strictMode: Boolean = false
+    )
+
+    @Volatile
+    var cachedDevProps: DevPropsSnapshot = DevPropsSnapshot()
+        private set
+
+    /**
+     * Reads all 7 developer system properties in ONE single privileged shell call (instead of 7 spawns).
+     */
+    fun readAllDevPropsBatch(): DevPropsSnapshot {
+        if (!CommandExecutor.hasPrivilegedAccess(probeRoot = false)) return cachedDevProps
+        val script = "echo \"rtl|\$(getprop debug.force_rtl)\"; " +
+            "echo \"bounds|\$(getprop debug.layout)\"; " +
+            "echo \"gpu|\$(getprop debug.hwui.profile)\"; " +
+            "echo \"overdraw|\$(getprop debug.hwui.overdraw)\"; " +
+            "echo \"dirty|\$(getprop debug.hwui.show_dirty_regions)\"; " +
+            "echo \"msaa|\$(getprop debug.egl.force_msaa)\"; " +
+            "echo \"strict|\$(getprop persist.sys.strictmode.visual)\""
+        val res = CommandExecutor.execute(arrayOf("sh", "-c", script))
+        if (!res.isSuccess) return cachedDevProps
+        val map = HashMap<String, String>()
+        for (line in res.output.lineSequence()) {
+            val idx = line.indexOf('|')
+            if (idx > 0) map[line.substring(0, idx).trim()] = line.substring(idx + 1).trim()
+        }
+        val snap = DevPropsSnapshot(
+            forceRtl = map["rtl"] == "1",
+            layoutBounds = map["bounds"] == "true",
+            gpuBars = map["gpu"] == "visual_bars",
+            gpuOverdraw = map["overdraw"] == "show",
+            gpuViewUpdates = map["dirty"] == "true",
+            forceMsaa = map["msaa"] == "true",
+            strictMode = map["strict"] == "1"
+        )
+        cachedDevProps = snap
+        return snap
+    }
+
     internal fun pokeSystemProperties() {
         CommandExecutor.execute(arrayOf("service", "call", "SurfaceFlinger", "1599295570"))
     }
@@ -380,15 +426,33 @@ data class SystemMetricsSnapshot(
 )
 
 object SystemMetricsReader {
-    fun read(context: Context): SystemMetricsSnapshot {
+    @Volatile
+    private var cachedSnapshot: SystemMetricsSnapshot? = null
+
+    /**
+     * Instant RAM-only snapshot (<0.5ms, zero /sys file I/O) safe for Compose main-thread initial state.
+     */
+    fun readFastRamOnly(context: Context): SystemMetricsSnapshot {
+        val prev = cachedSnapshot
         val am = context.getSystemService(ActivityManager::class.java)
         val memInfo = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(memInfo)
         val totalMb = memInfo.totalMem / (1024L * 1024L)
         val availMb = memInfo.availMem / (1024L * 1024L)
         val usedMb = (totalMb - availMb).coerceAtLeast(0L)
+        return SystemMetricsSnapshot(
+            totalRamMb = totalMb,
+            usedRamMb = usedMb,
+            availRamMb = availMb,
+            cpuCoreCount = Runtime.getRuntime().availableProcessors(),
+            cpuFreqsMhz = prev?.cpuFreqsMhz ?: emptyList(),
+            maxTempCelsius = prev?.maxTempCelsius
+        )
+    }
 
-        val cores = Runtime.getRuntime().availableProcessors()
+    fun read(context: Context): SystemMetricsSnapshot {
+        val fast = readFastRamOnly(context)
+        val cores = fast.cpuCoreCount
         val freqs = (0 until cores).map { cpu ->
             runCatching {
                 val f = File("/sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_cur_freq")
@@ -397,14 +461,9 @@ object SystemMetricsReader {
         }
 
         val temp = readMaxThermalCelsius()
-        return SystemMetricsSnapshot(
-            totalRamMb = totalMb,
-            usedRamMb = usedMb,
-            availRamMb = availMb,
-            cpuCoreCount = cores,
-            cpuFreqsMhz = freqs,
-            maxTempCelsius = temp
-        )
+        val snap = fast.copy(cpuFreqsMhz = freqs, maxTempCelsius = temp)
+        cachedSnapshot = snap
+        return snap
     }
 
     private fun readMaxThermalCelsius(): Float? {

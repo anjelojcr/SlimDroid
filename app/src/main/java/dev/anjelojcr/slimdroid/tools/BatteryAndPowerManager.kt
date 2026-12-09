@@ -172,8 +172,23 @@ data class BatteryHealthSnapshot(
 )
 
 object BatteryHealthManager {
-    fun read(context: Context): BatteryHealthSnapshot {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    @Volatile
+    private var cachedCycles: Int? = null
+
+    @Volatile
+    private var cachedDozeState: String = "—"
+
+    @Volatile
+    private var cyclesProbed = false
+
+    /**
+     * Ultra-fast local battery read (sticky broadcast + BatteryManager only, ZERO shell calls).
+     * Safe to use for initial Compose state on the main thread.
+     */
+    fun readFastLocal(context: Context): BatteryHealthSnapshot {
+        val intent = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100)?.coerceAtLeast(1) ?: 100
         val pct = if (level >= 0) (level * 100) / scale else 0
@@ -198,23 +213,8 @@ object BatteryHealthManager {
         }
 
         val bm = context.getSystemService(BatteryManager::class.java)
-        val currentUa = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
-        val counterUah = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: 0
-
-        var cycles: Int? = null
-        var dozeState = "Unknown"
-        if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
-            val battDump = CommandExecutor.execute(arrayOf("dumpsys", "battery"))
-            if (battDump.isSuccess) {
-                Regex("cycle count:\\s*(\\d+)", RegexOption.IGNORE_CASE).find(battDump.output)?.let {
-                    cycles = it.groupValues[1].toIntOrNull()
-                }
-            }
-            val dozeDump = CommandExecutor.execute(arrayOf("dumpsys", "deviceidle", "get", "deep"))
-            if (dozeDump.isSuccess && dozeDump.output.isNotBlank()) {
-                dozeState = dozeDump.output.trim()
-            }
-        }
+        val currentUa = runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0 }.getOrDefault(0)
+        val counterUah = runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: 0 }.getOrDefault(0)
 
         return BatteryHealthSnapshot(
             levelPct = pct,
@@ -225,9 +225,48 @@ object BatteryHealthManager {
             currentMa = currentUa / 1000f,
             chargeCounterMah = if (counterUah > 0) counterUah / 1000 else null,
             technology = tech,
-            cycleCount = cycles,
-            dozeState = dozeState
+            cycleCount = cachedCycles,
+            dozeState = cachedDozeState
         )
+    }
+
+    /**
+     * Full battery read including privileged Doze state & cycle count (single batched shell call).
+     * Call ONLY from Dispatchers.IO.
+     */
+    fun read(context: Context): BatteryHealthSnapshot {
+        val base = readFastLocal(context)
+        var cycles = cachedCycles
+        var dozeState = cachedDozeState
+        if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
+            val script = if (!cyclesProbed) {
+                "echo \"DOZE|\$(dumpsys deviceidle get deep 2>/dev/null)\"; echo \"CYC|\$(dumpsys battery 2>/dev/null | grep -i 'cycle count' | head -n 1)\""
+            } else {
+                "echo \"DOZE|\$(dumpsys deviceidle get deep 2>/dev/null)\""
+            }
+            val res = CommandExecutor.execute(arrayOf("sh", "-c", script))
+            if (res.isSuccess) {
+                for (line in res.output.lineSequence()) {
+                    when {
+                        line.startsWith("DOZE|") -> {
+                            val v = line.removePrefix("DOZE|").trim()
+                            if (v.isNotEmpty()) {
+                                dozeState = v
+                                cachedDozeState = v
+                            }
+                        }
+                        line.startsWith("CYC|") -> {
+                            cyclesProbed = true
+                            Regex("cycle count:\\s*(\\d+)", RegexOption.IGNORE_CASE).find(line)?.let {
+                                cycles = it.groupValues[1].toIntOrNull()
+                                cachedCycles = cycles
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return base.copy(cycleCount = cycles, dozeState = dozeState)
     }
 }
 

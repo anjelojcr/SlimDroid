@@ -89,6 +89,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -443,11 +444,19 @@ fun ToolsHubScreen(
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<ToolCategory?>(null) }
 
-    // Live states for the 6 Quick System Tweaks requested by the user
-    var disableImeAnim by remember { mutableStateOf(DeveloperOptionsManager.isFancyImeDisabled(context)) }
-    var disableRotSuggest by remember { mutableStateOf(DeveloperOptionsManager.isRotationSuggestionsDisabled(context)) }
-    var disableHighVol by remember { mutableStateOf(DeveloperOptionsManager.isHighVolumeWarningDisabled(context)) }
+    // Live states for the 6 Quick System Tweaks requested by the user (loaded off main thread)
+    var disableImeAnim by remember { mutableStateOf(false) }
+    var disableRotSuggest by remember { mutableStateOf(false) }
+    var disableHighVol by remember { mutableStateOf(false) }
     var showLockRotationDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            disableImeAnim = DeveloperOptionsManager.isFancyImeDisabled(context)
+            disableRotSuggest = DeveloperOptionsManager.isRotationSuggestionsDisabled(context)
+            disableHighVol = DeveloperOptionsManager.isHighVolumeWarningDisabled(context)
+        }
+    }
 
     val grouped = remember(query, selectedCategory, es) {
         ToolRoute.entries

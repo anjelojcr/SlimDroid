@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -390,7 +391,14 @@ fun SlimDroidRoot(
                     ToolRoute.NFC_TOOLS -> NfcToolsScreen()
 
                     // Developer & Settings
-                    ToolRoute.DEVELOPER -> DeveloperScreen()
+                    ToolRoute.DEVELOPER -> DeveloperScreen(
+                        onOpenLogcat = { activeTool = ToolRoute.LOGCAT_VIEWER },
+                        onOpenLayoutInspector = { activeTool = ToolRoute.LAYOUT_INSPECTOR },
+                        onOpenColorPicker = { activeTool = ToolRoute.COLOR_PICKER },
+                        onOpenDesignTools = { activeTool = ToolRoute.DESIGN_TOOLS },
+                        onOpenTextExtractor = { activeTool = ToolRoute.SCREEN_TEXT_COPY },
+                        onOpenDevLab = { activeTool = ToolRoute.DEV_UTILITY_LAB }
+                    )
                     ToolRoute.SETTINGS_BACKUP -> SettingsAndBackupScreen(
                         onOpenSetup = { showSetupDialog = true },
                         onThemeChanged = onThemeChanged,
@@ -448,7 +456,7 @@ fun SlimDroidRoot(
                         }
                     })
                     MainTab.BATTERY -> BatteryHubTab()
-                    MainTab.SHELL -> PowerAutomationHubTab()
+                    MainTab.SHELL -> PowerAutomationHubTab(backendStatus = backendStatus)
                 }
             }
         }
@@ -531,8 +539,15 @@ private fun ScrollableFloatingDock(
     val selectedIndex = MainTab.entries.indexOf(selectedTab).coerceAtLeast(0)
 
     LaunchedEffect(selectedIndex) {
-        runCatching {
-            listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
+        val layoutInfo = listState.layoutInfo
+        val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
+        val fullyVisible = itemInfo != null &&
+            itemInfo.offset >= layoutInfo.viewportStartOffset &&
+            (itemInfo.offset + itemInfo.size) <= layoutInfo.viewportEndOffset
+        if (!fullyVisible) {
+            runCatching {
+                listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
+            }
         }
     }
 
@@ -556,14 +571,13 @@ private fun ScrollableFloatingDock(
                 val fg = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
                 Surface(
+                    onClick = { onSelectTab(tab) },
                     shape = RoundedCornerShape(18.dp),
                     color = bg,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable { onSelectTab(tab) }
+                    modifier = Modifier.heightIn(min = 42.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -625,7 +639,7 @@ private fun BatteryHubTab() {
 }
 
 @Composable
-private fun PowerAutomationHubTab() {
+private fun PowerAutomationHubTab(backendStatus: BackendStatus) {
     var sub by remember { mutableIntStateOf(0) }
     val tabs = listOf(
         tr("Terminal Shell", "Shell Terminal"),
@@ -650,7 +664,7 @@ private fun PowerAutomationHubTab() {
         }
         Box(modifier = Modifier.weight(1f)) {
             when (sub) {
-                0 -> TerminalScreen()
+                0 -> TerminalScreen(initialBackendStatus = backendStatus)
                 1 -> ProfilesScreen()
                 else -> NotifyHubScreen()
             }

@@ -134,36 +134,49 @@ fun DeveloperScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var adb by remember { mutableStateOf(DeveloperOptionsManager.isAdbEnabled(context)) }
-    var adbWifi by remember { mutableStateOf(DeveloperOptionsManager.isAdbWifiEnabled(context)) }
+    val initProps = remember { DeveloperOptionsManager.cachedDevProps }
+
+    var adb by remember { mutableStateOf(false) }
+    var adbWifi by remember { mutableStateOf(false) }
     var sensorsOff by remember { mutableStateOf(DeveloperOptionsManager.isSensorsOff(context)) }
-    var stayAwake by remember { mutableStateOf(DeveloperOptionsManager.isStayAwake(context)) }
+    var stayAwake by remember { mutableStateOf(false) }
 
-    var alwaysFinish by remember { mutableStateOf(DeveloperOptionsManager.isAlwaysFinishActivities(context)) }
-    var bgLimit by remember { mutableStateOf(DeveloperOptionsManager.isBackgroundProcessLimited(context)) }
+    var alwaysFinish by remember { mutableStateOf(false) }
+    var bgLimit by remember { mutableStateOf(false) }
 
-    var showTouches by remember { mutableStateOf(DeveloperOptionsManager.isShowTouches(context)) }
-    var pointerLoc by remember { mutableStateOf(DeveloperOptionsManager.isPointerLocation(context)) }
-    var layoutBounds by remember { mutableStateOf(false) }
-    var gpuBars by remember { mutableStateOf(false) }
-    var gpuOverdraw by remember { mutableStateOf(false) }
-    var gpuViewUpdates by remember { mutableStateOf(false) }
-    var forceMsaa by remember { mutableStateOf(false) }
-    var strictMode by remember { mutableStateOf(false) }
-    var forceRtl by remember { mutableStateOf(false) }
+    var showTouches by remember { mutableStateOf(false) }
+    var pointerLoc by remember { mutableStateOf(false) }
+    var layoutBounds by remember { mutableStateOf(initProps.layoutBounds) }
+    var gpuBars by remember { mutableStateOf(initProps.gpuBars) }
+    var gpuOverdraw by remember { mutableStateOf(initProps.gpuOverdraw) }
+    var gpuViewUpdates by remember { mutableStateOf(initProps.gpuViewUpdates) }
+    var forceMsaa by remember { mutableStateOf(initProps.forceMsaa) }
+    var strictMode by remember { mutableStateOf(initProps.strictMode) }
+    var forceRtl by remember { mutableStateOf(initProps.forceRtl) }
 
-    var clockSeconds by remember { mutableStateOf(DeveloperOptionsManager.isClockSeconds(context)) }
-    var autoRotate by remember { mutableStateOf(DeveloperOptionsManager.isAutoRotation(context)) }
+    var clockSeconds by remember { mutableStateOf(false) }
+    var autoRotate by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            forceRtl = DeveloperOptionsManager.isForceRtl()
-            layoutBounds = DeveloperOptionsManager.isLayoutBounds()
-            gpuBars = DeveloperOptionsManager.isGpuProfiling()
-            gpuOverdraw = HwuiTweaksManager.isOverdrawDebug()
-            gpuViewUpdates = HwuiTweaksManager.isDirtyRegions()
-            forceMsaa = DeveloperOptionsManager.isForceMsaa()
-            strictMode = DeveloperOptionsManager.isStrictMode()
+            adb = DeveloperOptionsManager.isAdbEnabled(context)
+            adbWifi = DeveloperOptionsManager.isAdbWifiEnabled(context)
+            stayAwake = DeveloperOptionsManager.isStayAwake(context)
+            alwaysFinish = DeveloperOptionsManager.isAlwaysFinishActivities(context)
+            bgLimit = DeveloperOptionsManager.isBackgroundProcessLimited(context)
+            showTouches = DeveloperOptionsManager.isShowTouches(context)
+            pointerLoc = DeveloperOptionsManager.isPointerLocation(context)
+            clockSeconds = DeveloperOptionsManager.isClockSeconds(context)
+            autoRotate = DeveloperOptionsManager.isAutoRotation(context)
+
+            val props = DeveloperOptionsManager.readAllDevPropsBatch()
+            forceRtl = props.forceRtl
+            layoutBounds = props.layoutBounds
+            gpuBars = props.gpuBars
+            gpuOverdraw = props.gpuOverdraw
+            gpuViewUpdates = props.gpuViewUpdates
+            forceMsaa = props.forceMsaa
+            strictMode = props.strictMode
         }
     }
 
@@ -397,7 +410,7 @@ fun OptimizerScreen() {
     val es = isSpanishUi()
 
     var overlayActive by remember { mutableStateOf(FpsOverlayService.isRunning) }
-    var snap by remember { mutableStateOf(SystemMeterReader.readAll(context)) }
+    var snap by remember { mutableStateOf(SystemMeterReader.readFastLocal(context)) }
     var metricStates by remember {
         mutableStateOf(SystemMeterMetric.entries.associateWith { SystemMeterPrefs.isEnabled(context, it) })
     }
@@ -723,7 +736,7 @@ fun MaintenanceScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var metrics by remember { mutableStateOf(SystemMetricsReader.read(context)) }
+    var metrics by remember { mutableStateOf(SystemMetricsReader.readFastRamOnly(context)) }
     var refreshMedia by remember { mutableStateOf(MaintenanceManager.isRefreshMediaEnabled(context)) }
     var exclusionCount by remember { mutableIntStateOf(AutoForceStopManager.getExclusions(context).size) }
     var busy by remember { mutableStateOf(false) }
@@ -1448,12 +1461,15 @@ fun GraphicsHwuiScreen() {
 fun AppThreadingScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val clusters = remember { AppThreadingManager.readCpuClusters() }
+    var clusters by remember { mutableStateOf<List<dev.anjelojcr.slimdroid.tools.CpuCluster>>(emptyList()) }
     var procs by remember { mutableStateOf<List<RunningProc>>(emptyList()) }
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        procs = withContext(Dispatchers.IO) { AppThreadingManager.listUserProcesses() }
+        withContext(Dispatchers.IO) {
+            clusters = AppThreadingManager.readCpuClusters()
+            procs = AppThreadingManager.listUserProcesses()
+        }
     }
 
     val filtered = remember(procs, query) {

@@ -146,6 +146,15 @@ object SystemMeterReader {
     @Volatile
     private var cachedGpuPath: String? = null
 
+    @Volatile
+    private var thermalProbed = false
+
+    @Volatile
+    private var gpuProbed = false
+
+    @Volatile
+    private var cachedSnapshot: FullMeterSnapshot? = null
+
     internal fun normalizeFreqToMhz(raw: Long): Int {
         if (raw <= 0L) return 0
         return when {
@@ -164,20 +173,101 @@ object SystemMeterReader {
         return if (c in 5f..125f) c else null
     }
 
-    private fun readSysfsText(path: String): String? {
-        val direct = runCatching {
-            val f = File(path)
-            if (f.canRead()) f.readText().trim().takeIf { it.isNotEmpty() } else null
-        }.getOrNull()
-        if (direct != null) return direct
-        if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
-            val res = CommandExecutor.execute(arrayOf("cat", path))
-            if (res.isSuccess) return res.output.trim().takeIf { it.isNotEmpty() }
+    private fun readDirectSysfs(path: String): String? = runCatching {
+        val f = File(path)
+        if (f.canRead()) f.readText().trim().takeIf { it.isNotEmpty() } else null
+    }.getOrNull()
+
+    /**
+     * Reads CPU frequency, CPU temperature, and GPU frequency using direct sysfs first,
+     * falling back to at most ONE batched privileged shell call (never 30+ individual spawns!).
+     */
+    private fun readSysfsTriplet(): Triple<Int?, Float?, Int?> {
+        // 1. Fast direct sysfs read (zero shell spawns)
+        var cpuMhz = readCpuPeakFreqDirect()
+        var cpuTemp = cachedCpuTempPath?.let { readDirectSysfs(it)?.toFloatOrNull()?.let { r -> normalizeTempCelsius(r) } }
+        var gpuMhz = cachedGpuPath?.let { readDirectSysfs(it)?.toLongOrNull()?.let { r -> normalizeFreqToMhz(r).takeIf { m -> m > 0 } } }
+
+        if (cpuTemp == null && !thermalProbed) {
+            cpuTemp = discoverCpuTempDirect()
         }
-        return null
+        if (gpuMhz == null && !gpuProbed) {
+            gpuMhz = discoverGpuFreqDirect()
+        }
+
+        val needShellCpu = cpuMhz == null
+        val needShellTemp = cpuTemp == null && (!thermalProbed || cachedCpuTempPath != null)
+        val needShellGpu = gpuMhz == null && (!gpuProbed || cachedGpuPath != null)
+
+        // 2. Single batched shell probe/read if SELinux blocked direct sysfs reads
+        if ((needShellCpu || needShellTemp || needShellGpu) && CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
+            val script = buildString {
+                if (needShellCpu) {
+                    append("M=0; for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq; do [ -r \"\$f\" ] && v=\$(cat \"\$f\" 2>/dev/null) && [ \"\$v\" -gt \"\$M\" ] 2>/dev/null && M=\$v; done; echo \"CPU_FREQ|\$M\"; ")
+                }
+                if (needShellTemp) {
+                    val knownTemp = cachedCpuTempPath
+                    if (knownTemp != null) {
+                        append("echo \"CPU_TEMP|$knownTemp|\$(cat '$knownTemp' 2>/dev/null)\"; ")
+                    } else {
+                        append("FOUND=''; for z in /sys/class/thermal/thermal_zone*; do t=\$(cat \"\$z/type\" 2>/dev/null | tr 'A-Z' 'a-z'); case \"\$t\" in *cpu*|*soc*|*tsens*|*mtktscpu*|*big*|*cluster*) v=\$(cat \"\$z/temp\" 2>/dev/null); [ -n \"\$v\" ] && FOUND=\"\$z/temp|\$v\" && break;; esac; done; echo \"CPU_TEMP|\$FOUND\"; ")
+                    }
+                }
+                if (needShellGpu) {
+                    val knownGpu = cachedGpuPath
+                    if (knownGpu != null) {
+                        append("echo \"GPU_FREQ|$knownGpu|\$(cat '$knownGpu' 2>/dev/null)\"; ")
+                    } else {
+                        val candidates = gpuPaths.joinToString(" ")
+                        append("GF=''; for p in $candidates /sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*kgsl*/cur_freq /sys/class/devfreq/*mali*/cur_freq; do [ -r \"\$p\" ] && v=\$(cat \"\$p\" 2>/dev/null) && [ -n \"\$v\" ] && GF=\"\$p|\$v\" && break; done; echo \"GPU_FREQ|\$GF\"; ")
+                    }
+                }
+            }
+            if (script.isNotBlank()) {
+                val res = CommandExecutor.execute(arrayOf("sh", "-c", script))
+                for (line in res.output.lineSequence()) {
+                    val parts = line.trim().split('|')
+                    when (parts.firstOrNull()) {
+                        "CPU_FREQ" -> {
+                            val raw = parts.getOrNull(1)?.toLongOrNull() ?: 0L
+                            val m = normalizeFreqToMhz(raw)
+                            if (m > 0) cpuMhz = m
+                        }
+                        "CPU_TEMP" -> {
+                            thermalProbed = true
+                            val p = parts.getOrNull(1).orEmpty()
+                            val raw = parts.getOrNull(2)?.toFloatOrNull()
+                            if (p.isNotBlank() && raw != null) {
+                                normalizeTempCelsius(raw)?.let { c ->
+                                    cachedCpuTempPath = p
+                                    cpuTemp = c
+                                }
+                            }
+                        }
+                        "GPU_FREQ" -> {
+                            gpuProbed = true
+                            val p = parts.getOrNull(1).orEmpty()
+                            val raw = parts.getOrNull(2)?.toLongOrNull()
+                            if (p.isNotBlank() && raw != null) {
+                                val m = normalizeFreqToMhz(raw)
+                                if (m > 0) {
+                                    cachedGpuPath = p
+                                    gpuMhz = m
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            if (!thermalProbed && cpuTemp == null) thermalProbed = true
+            if (!gpuProbed && gpuMhz == null) gpuProbed = true
+        }
+
+        return Triple(cpuMhz, cpuTemp, gpuMhz)
     }
 
-    fun readCpuPeakFreqMhz(): Int? {
+    private fun readCpuPeakFreqDirect(): Int? {
         var maxMhz = 0
         val policyDir = File("/sys/devices/system/cpu/cpufreq")
         val policies = runCatching {
@@ -186,7 +276,7 @@ object SystemMeterReader {
 
         if (!policies.isNullOrEmpty()) {
             policies.forEach { p ->
-                val raw = readSysfsText(File(p, "scaling_cur_freq").absolutePath)?.toLongOrNull()
+                val raw = readDirectSysfs(File(p, "scaling_cur_freq").absolutePath)?.toLongOrNull()
                 if (raw != null) {
                     val mhz = normalizeFreqToMhz(raw)
                     if (mhz > maxMhz) maxMhz = mhz
@@ -197,7 +287,7 @@ object SystemMeterReader {
 
         val cores = Runtime.getRuntime().availableProcessors()
         for (i in 0 until cores) {
-            val raw = readSysfsText("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")?.toLongOrNull()
+            val raw = readDirectSysfs("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")?.toLongOrNull()
             if (raw != null) {
                 val mhz = normalizeFreqToMhz(raw)
                 if (mhz > maxMhz) maxMhz = mhz
@@ -206,44 +296,43 @@ object SystemMeterReader {
         return maxMhz.takeIf { it > 0 }
     }
 
-    fun readCpuTempC(): Float? {
-        cachedCpuTempPath?.let { p ->
-            readSysfsText(p)?.toFloatOrNull()?.let { raw ->
-                normalizeTempCelsius(raw)?.let { return it }
-            }
-        }
+    private fun discoverCpuTempDirect(): Float? {
         val thermalDir = File("/sys/class/thermal")
         val zones = runCatching {
             thermalDir.listFiles { f -> f.isDirectory && f.name.startsWith("thermal_zone") }
         }.getOrNull().orEmpty()
 
         var fallbackTemp: Float? = null
-        for (z in zones.take(30)) {
-            val type = runCatching { File(z, "type").readText().trim().lowercase(Locale.ROOT) }.getOrNull().orEmpty()
+        var fallbackPath: String? = null
+        for (z in zones.take(24)) {
             val tempFile = File(z, "temp").absolutePath
-            val raw = readSysfsText(tempFile)?.toFloatOrNull() ?: continue
+            val raw = readDirectSysfs(tempFile)?.toFloatOrNull() ?: continue
             val c = normalizeTempCelsius(raw) ?: continue
+            val type = readDirectSysfs(File(z, "type").absolutePath).orEmpty().lowercase(Locale.ROOT)
             if (cpuThermalKeywords.any { type.contains(it) }) {
                 cachedCpuTempPath = tempFile
+                thermalProbed = true
                 return c
             }
-            if (fallbackTemp == null || c > fallbackTemp) fallbackTemp = c
+            if (fallbackTemp == null || c > fallbackTemp) {
+                fallbackTemp = c
+                fallbackPath = tempFile
+            }
+        }
+        if (fallbackPath != null) {
+            cachedCpuTempPath = fallbackPath
+            thermalProbed = true
         }
         return fallbackTemp
     }
 
-    fun readGpuFreqMhz(): Int? {
-        cachedGpuPath?.let { p ->
-            readSysfsText(p)?.toLongOrNull()?.let { raw ->
-                val mhz = normalizeFreqToMhz(raw)
-                if (mhz > 0) return mhz
-            }
-        }
+    private fun discoverGpuFreqDirect(): Int? {
         for (path in gpuPaths) {
-            val raw = readSysfsText(path)?.toLongOrNull() ?: continue
+            val raw = readDirectSysfs(path)?.toLongOrNull() ?: continue
             val mhz = normalizeFreqToMhz(raw)
             if (mhz > 0) {
                 cachedGpuPath = path
+                gpuProbed = true
                 return mhz
             }
         }
@@ -253,10 +342,11 @@ object SystemMeterReader {
             val n = d.name.lowercase(Locale.ROOT)
             if (n.contains("gpu") || n.contains("kgsl") || n.contains("mali")) {
                 val p = File(d, "cur_freq").absolutePath
-                val raw = readSysfsText(p)?.toLongOrNull() ?: continue
+                val raw = readDirectSysfs(p)?.toLongOrNull() ?: continue
                 val mhz = normalizeFreqToMhz(raw)
                 if (mhz > 0) {
                     cachedGpuPath = p
+                    gpuProbed = true
                     return mhz
                 }
             }
@@ -264,7 +354,11 @@ object SystemMeterReader {
         return null
     }
 
-    fun readAll(context: Context, currentFps: Int = RefreshRateManager.getActiveRate(context).toInt()): FullMeterSnapshot {
+    /**
+     * Zero-shell, zero-sysfs fast snapshot safe for Compose initial state on the main thread.
+     */
+    fun readFastLocal(context: Context): FullMeterSnapshot {
+        val prev = cachedSnapshot
         val am = context.getSystemService(ActivityManager::class.java)
         val memInfo = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(memInfo)
@@ -277,7 +371,7 @@ object SystemMeterReader {
         }.getOrNull()
         val level = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = (batIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100).coerceAtLeast(1)
-        val pct = if (level >= 0) (level * 100) / scale else 0
+        val pct = if (level >= 0) (level * 100) / scale else (prev?.batteryLevelPct ?: 0)
         val batTempC = (batIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
 
         val bm = context.getSystemService(BatteryManager::class.java)
@@ -285,10 +379,10 @@ object SystemMeterReader {
         val currentMa = if (kotlin.math.abs(rawCurrent) > 10_000) rawCurrent / 1000f else rawCurrent.toFloat()
 
         return FullMeterSnapshot(
-            fps = currentFps,
-            cpuFreqMhz = readCpuPeakFreqMhz(),
-            cpuTempC = readCpuTempC(),
-            gpuFreqMhz = readGpuFreqMhz(),
+            fps = prev?.fps ?: RefreshRateManager.getActiveRate(context).toInt(),
+            cpuFreqMhz = prev?.cpuFreqMhz,
+            cpuTempC = prev?.cpuTempC,
+            gpuFreqMhz = prev?.gpuFreqMhz,
             ramUsedMb = usedMb,
             ramTotalMb = totalMb,
             ramAvailMb = availMb,
@@ -296,6 +390,19 @@ object SystemMeterReader {
             batteryTempC = batTempC,
             batteryCurrentMa = currentMa
         )
+    }
+
+    fun readAll(context: Context, currentFps: Int = RefreshRateManager.getActiveRate(context).toInt()): FullMeterSnapshot {
+        val fast = readFastLocal(context)
+        val (cpuMhz, cpuTemp, gpuMhz) = readSysfsTriplet()
+        val result = fast.copy(
+            fps = currentFps,
+            cpuFreqMhz = cpuMhz,
+            cpuTempC = cpuTemp,
+            gpuFreqMhz = gpuMhz
+        )
+        cachedSnapshot = result
+        return result
     }
 
     fun formatMetricValue(metric: SystemMeterMetric, snap: FullMeterSnapshot): String {

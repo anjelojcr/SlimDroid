@@ -46,13 +46,19 @@ object StorageAnalyzerManager {
 
     private const val HEAVY_THRESHOLD_BYTES = 20L * 1024L * 1024L // 20 MB
 
+    @Volatile
+    var cachedQuickSummary: Pair<Long, Long> = 0L to 0L
+        private set
+
     fun quickSummary(): Pair<Long, Long> {
-        return runCatching {
+        val result = runCatching {
             val stat = StatFs(Environment.getDataDirectory().path)
             val total = stat.totalBytes
             val free = stat.availableBytes
             free to total
         }.getOrDefault(0L to 0L)
+        if (result.second > 0L) cachedQuickSummary = result
+        return result
     }
 
     fun analyze(): StorageDeepReport {

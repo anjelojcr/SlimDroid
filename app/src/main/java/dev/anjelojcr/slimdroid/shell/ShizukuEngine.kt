@@ -1,6 +1,7 @@
 package dev.anjelojcr.slimdroid.shell
 
 import android.content.pm.PackageManager
+import android.os.Looper
 import android.util.Log
 import rikka.shizuku.Shizuku
 import java.io.InputStream
@@ -11,14 +12,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object ShizukuEngine {
     private const val TAG = "ShizukuEngine"
-    private const val STARTUP_BINDER_WAIT_MS = 3000L
+    private const val STARTUP_BINDER_WAIT_MS = 650L
     const val REQUEST_CODE = 1001
 
     private val initialized = AtomicBoolean(false)
+    private val startupWaitCompleted = AtomicBoolean(false)
     private val startupBinder = CountDownLatch(1)
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         startupBinder.countDown()
+        startupWaitCompleted.set(true)
     }
 
     private val newProcessMethod: Method by lazy {
@@ -45,10 +48,18 @@ object ShizukuEngine {
         init()
         if (isAvailable()) {
             startupBinder.countDown()
+            startupWaitCompleted.set(true)
             return
         }
-        runCatching {
-            startupBinder.await(STARTUP_BINDER_WAIT_MS, TimeUnit.MILLISECONDS)
+        // NEVER block the Android Main UI thread waiting for Shizuku binder!
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return
+        }
+        // Only perform the bounded startup wait once so repeated checks never stall.
+        if (startupWaitCompleted.compareAndSet(false, true)) {
+            runCatching {
+                startupBinder.await(STARTUP_BINDER_WAIT_MS, TimeUnit.MILLISECONDS)
+            }
         }
     }
 
@@ -83,7 +94,7 @@ object ShizukuEngine {
 
     fun isRunningAsRoot(): Boolean {
         return try {
-            hasPermission() && Shizuku.getUid() == 0
+            isPermissionGranted() && Shizuku.getUid() == 0
         } catch (_: Throwable) {
             false
         }

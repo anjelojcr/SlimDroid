@@ -57,13 +57,16 @@ object CommandExecutor {
 
     fun hasPrivilegedAccess(probeRoot: Boolean = true): Boolean {
         return when (preferredBackend) {
-            ExecutionBackend.SHIZUKU -> ShizukuEngine.hasPermission()
-            ExecutionBackend.ROOT -> RootEngine.isAvailable(forceRecheck = false)
+            ExecutionBackend.SHIZUKU -> if (probeRoot) ShizukuEngine.hasPermission() else ShizukuEngine.isPermissionGranted()
+            ExecutionBackend.ROOT -> if (probeRoot) RootEngine.isAvailable(forceRecheck = false) else RootEngine.cachedStatus()
             ExecutionBackend.AUTO -> {
-                if (ShizukuEngine.hasPermission()) {
+                val shizukuOk = if (probeRoot) ShizukuEngine.hasPermission() else ShizukuEngine.isPermissionGranted()
+                if (shizukuOk) {
                     true
+                } else if (probeRoot) {
+                    RootEngine.isAvailable(forceRecheck = false)
                 } else {
-                    probeRoot && RootEngine.isAvailable(forceRecheck = false)
+                    RootEngine.cachedStatus()
                 }
             }
         }
