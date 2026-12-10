@@ -13,7 +13,7 @@ Complete **Android System Toolbox** (65+ tools) redesigned with **Material 3 Exp
 
 ## Download & Install
 
-1. Download the signed **`DroidForge-v4.2.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`DroidForge-v4.2.1-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(Keeps the same `applicationId` and V3 keystore as SlimDroid `v2.0.1`+, so in-app OTA updates seamlessly preserve all your settings).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
@@ -43,7 +43,7 @@ Complete **Android System Toolbox** (65+ tools) redesigned with **Material 3 Exp
 6. **Device (1)**:
    - **Device Check**: SoC, SELinux, Root/Shizuku, Treble, A/B, RAM/storage gauges, sensors, and **interactive hardware tests** (fullscreen dead-pixel tester, vibration & torch).
 7. **Connectivity (4)**:
-   - **Hotspot Manager** · **Wi-Fi Analyzer** (live dBm scanner, 2.4/5/6 GHz bands & channel congestion) · **Wi-Fi Password Manager + QR** · **NFC Tools** (UID/NDEF reader & Text/URL writer).
+   - **1-Tap Private DNS (DoT)** · **No-VPN Firewall** · **Hotspot Manager** · **Wi-Fi Analyzer** (live dBm scanner, 2.4/5/6 GHz bands, channel congestion, **offline OUI router vendor lookup**, and **passive read-only Evil Twin / Rogue AP audit**) · **Wi-Fi Password Manager + QR** · **NFC Tools** (UID/NDEF reader & Text/URL writer).
 8. **Quick System Tweaks (6 instant controls + Developer + Backup)**:
    - **Lock Screen Rotation (0°/90°/180°/270°)** · **Disable Keyboard Animations** · **Disable Rotation Suggestion** · **Remove High Volume Warning** · **Restart System UI** · **Reset Rotation** · **All Developer Options** · **JSON Backup & Built-in GitHub Releases Updater**.
 

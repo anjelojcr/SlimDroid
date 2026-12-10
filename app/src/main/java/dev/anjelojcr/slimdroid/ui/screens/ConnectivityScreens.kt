@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,10 +27,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiFind
 import androidx.compose.material3.Button
@@ -42,6 +47,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,12 +67,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
+import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.ActiveWifiSnapshot
 import dev.anjelojcr.slimdroid.tools.NfcTagSnapshot
 import dev.anjelojcr.slimdroid.tools.NfcToolsManager
 import dev.anjelojcr.slimdroid.tools.WifiAccessPoint
 import dev.anjelojcr.slimdroid.tools.WifiAnalyzerManager
+import dev.anjelojcr.slimdroid.tools.WifiAuditSeverity
+import dev.anjelojcr.slimdroid.tools.WifiSecurityAuditor
 import dev.anjelojcr.slimdroid.ui.components.SectionHeader
 import dev.anjelojcr.slimdroid.ui.components.StatusPill
 import dev.anjelojcr.slimdroid.ui.components.StatusTone
@@ -81,6 +90,7 @@ import kotlinx.coroutines.withContext
 fun WifiAnalyzerScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val es = isSpanishUi()
 
     var active by remember { mutableStateOf<ActiveWifiSnapshot?>(null) }
     var aps by remember { mutableStateOf<List<WifiAccessPoint>>(emptyList()) }
@@ -100,8 +110,17 @@ fun WifiAnalyzerScreen() {
 
     LaunchedEffect(Unit) { scan() }
 
-    val filtered = remember(aps, selectedBand) {
-        aps.filter { selectedBand == "ALL" || it.band == selectedBand }
+    val auditReport = remember(aps) { WifiSecurityAuditor.analyze(aps) }
+    val flaggedBssids = remember(auditReport) { auditReport.flaggedBssids }
+
+    val filtered = remember(aps, selectedBand, flaggedBssids) {
+        aps.filter { ap ->
+            when (selectedBand) {
+                "ALL" -> true
+                "ALERTS" -> ap.bssid.lowercase() in flaggedBssids
+                else -> ap.band == selectedBand
+            }
+        }
     }
 
     val channelCounts = remember(filtered) {
@@ -120,7 +139,7 @@ fun WifiAnalyzerScreen() {
         item {
             SectionHeader(
                 title = tr("Analizador de Wi-Fi", "Wi-Fi Analyzer"),
-                subtitle = tr("Escanea redes cercanas, intensidad en dBm, bandas 2.4/5/6 GHz y congestión de canales.", "Inspect nearby APs, dBm signal strength, 2.4/5/6 GHz bands, and channel congestion."),
+                subtitle = tr("Escáner dBm en vivo, bandas 2.4/5/6 GHz, fabricante OUI del router y auditoría pasiva de Evil Twin / Rogue AP.", "Live dBm scanner, 2.4/5/6 GHz bands, router OUI vendor lookup & passive Evil Twin / Rogue AP audit."),
                 icon = Icons.Filled.WifiFind,
                 accent = CategoryAccents.Connectivity
             )
@@ -130,7 +149,23 @@ fun WifiAnalyzerScreen() {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tr("Conectado: ${conn.ssid}", "Connected: ${conn.ssid}"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                tr("Conectado: ${conn.ssid}", "Connected: ${conn.ssid}"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            if (conn.vendor != "Unknown") {
+                                StatusPill(label = conn.vendor, tone = StatusTone.INFO)
+                            }
+                        }
                         Text(
                             "IP: ${conn.ipAddress} · ${conn.linkSpeedMbps} Mbps · ${conn.rssiDbm} dBm · CH ${conn.channel} (${conn.frequencyMhz} MHz)",
                             style = MaterialTheme.typography.bodySmall,
@@ -164,10 +199,174 @@ fun WifiAnalyzerScreen() {
 
         if (scanning) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
 
+        // Passive Read-Only Defensive Security Audit Card (Evil Twin / Rogue AP)
+        if (!scanning && aps.isNotEmpty()) {
+            item {
+                val maxSev = auditReport.maxSeverity
+                val cardBg = when (maxSev) {
+                    WifiAuditSeverity.CRITICAL -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+                    WifiAuditSeverity.WARNING -> Color(0xFFF59E0B).copy(alpha = 0.14f)
+                    else -> MaterialTheme.colorScheme.surfaceContainer
+                }
+                val borderCol = when (maxSev) {
+                    WifiAuditSeverity.CRITICAL -> MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+                    WifiAuditSeverity.WARNING -> Color(0xFFF59E0B).copy(alpha = 0.55f)
+                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, borderCol),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when (maxSev) {
+                                        WifiAuditSeverity.CRITICAL, WifiAuditSeverity.WARNING -> Icons.Filled.Warning
+                                        else -> Icons.Filled.Shield
+                                    },
+                                    contentDescription = null,
+                                    tint = when (maxSev) {
+                                        WifiAuditSeverity.CRITICAL -> MaterialTheme.colorScheme.error
+                                        WifiAuditSeverity.WARNING -> Color(0xFFD97706)
+                                        else -> Color(0xFF10B981)
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    tr("Auditoría Evil Twin / Rogue AP", "Evil Twin / Rogue AP Audit"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            StatusPill(
+                                label = when (maxSev) {
+                                    WifiAuditSeverity.CRITICAL -> tr("Alerta", "Alert")
+                                    WifiAuditSeverity.WARNING -> tr("Revisar", "Check")
+                                    else -> tr("Sin clones", "Clean")
+                                },
+                                tone = when (maxSev) {
+                                    WifiAuditSeverity.CRITICAL -> StatusTone.DANGER
+                                    WifiAuditSeverity.WARNING -> StatusTone.WARNING
+                                    else -> StatusTone.ACTIVE
+                                }
+                            )
+                        }
+
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatusPill(label = "${aps.size} APs", tone = StatusTone.INFO)
+                            if (auditReport.wpa3Count > 0) {
+                                StatusPill(label = "WPA3: ${auditReport.wpa3Count}", tone = StatusTone.ACTIVE)
+                            }
+                            if (auditReport.openCount > 0) {
+                                StatusPill(
+                                    label = tr("Abiertas: ${auditReport.openCount}", "Open: ${auditReport.openCount}"),
+                                    tone = StatusTone.WARNING
+                                )
+                            }
+                            if (auditReport.wepCount > 0) {
+                                StatusPill(label = "WEP: ${auditReport.wepCount}", tone = StatusTone.DANGER)
+                            }
+                        }
+
+                        if (auditReport.findings.isEmpty()) {
+                            Text(
+                                tr(
+                                    "No se detectaron clones abiertos ni mezclas sospechosas de fabricantes entre las redes cercanas. Análisis 100% pasivo (solo lectura).",
+                                    "No open clones or suspicious vendor mismatches detected across nearby SSIDs. 100% passive read-only inspection."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            auditReport.findings.forEach { f ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = f.title(es),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                            )
+                                            StatusPill(
+                                                label = when (f.severity) {
+                                                    WifiAuditSeverity.CRITICAL -> tr("Crítico", "Critical")
+                                                    WifiAuditSeverity.WARNING -> tr("Aviso", "Warning")
+                                                    WifiAuditSeverity.INFO -> "Info"
+                                                },
+                                                tone = when (f.severity) {
+                                                    WifiAuditSeverity.CRITICAL -> StatusTone.DANGER
+                                                    WifiAuditSeverity.WARNING -> StatusTone.WARNING
+                                                    WifiAuditSeverity.INFO -> StatusTone.INFO
+                                                }
+                                            )
+                                        }
+                                        Text(
+                                            text = f.detail(es),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "BSSID: ${f.bssids.take(4).joinToString(" · ")}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                tr("Análisis 100% pasivo de solo lectura (no transmite tramas).", "100% passive read-only analysis (transmits zero frames)."),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("ALL" to tr("Todas", "All"), "2.4 GHz" to "2.4 GHz", "5 GHz" to "5 GHz", "6 GHz" to "6 GHz").forEach { (code, lbl) ->
-                    FilterChip(selected = selectedBand == code, onClick = { selectedBand = code }, label = { Text(lbl) })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val filterChips = buildList {
+                    add("ALL" to tr("Todas", "All"))
+                    if (flaggedBssids.isNotEmpty()) {
+                        add("ALERTS" to tr("Alertas (${flaggedBssids.size})", "Alerts (${flaggedBssids.size})"))
+                    }
+                    add("2.4 GHz" to "2.4 GHz")
+                    add("5 GHz" to "5 GHz")
+                    add("6 GHz" to "6 GHz")
+                }
+                filterChips.forEach { (code, lbl) ->
+                    FilterChip(
+                        selected = selectedBand == code,
+                        onClick = { selectedBand = code },
+                        leadingIcon = if (code == "ALERTS") {
+                            { Icon(Icons.Filled.Security, null, Modifier.size(16.dp)) }
+                        } else null,
+                        label = { Text(lbl) }
+                    )
                 }
             }
         }
@@ -204,18 +403,26 @@ fun WifiAnalyzerScreen() {
         }
 
         items(filtered, key = { "${it.bssid}_${it.frequencyMhz}" }) { ap ->
+            val isFlagged = ap.bssid.lowercase() in flaggedBssids
             val accent = when {
+                isFlagged -> Color(0xFFEF4444)
                 ap.rssiDbm >= -60 -> Color(0xFF10B981)
                 ap.rssiDbm >= -75 -> Color(0xFFF59E0B)
                 else -> Color(0xFFEF4444)
             }
+            val vendorLabel = when (ap.vendor) {
+                "Unknown" -> tr("Desconocido", "Unknown")
+                "Randomized/Virtual" -> tr("MAC Virtual/Aleatoria", "Randomized/Virtual MAC")
+                else -> ap.vendor
+            }
+            val flagPrefix = if (isFlagged) "⚠ " else ""
             UsageBarCard(
-                title = "${ap.ssid}  [${ap.security}]",
-                subtitle = "${ap.band} · CH ${ap.channel} (${ap.frequencyMhz} MHz) · ${ap.bssid}",
+                title = "$flagPrefix${ap.ssid}  [${ap.security}]",
+                subtitle = "$vendorLabel · ${ap.band} · CH ${ap.channel} (${ap.frequencyMhz} MHz) · ${ap.bssid}",
                 trailingText = "${ap.rssiDbm} dBm",
                 progress = ap.signalPercent / 100f,
                 accent = accent,
-                icon = Icons.Filled.Wifi
+                icon = if (isFlagged) Icons.Filled.Warning else Icons.Filled.Wifi
             )
         }
     }

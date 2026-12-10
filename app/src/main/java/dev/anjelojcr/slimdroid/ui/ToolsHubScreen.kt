@@ -425,8 +425,8 @@ enum class ToolRoute(
         ToolCategory.CONNECTIVITY, Icons.Filled.WifiTethering
     ),
     WIFI_ANALYZER(
-        "Wi-Fi Analyzer", "Analizador de Wi-Fi",
-        "Live dBm signal scanner, 2.4/5/6 GHz & channels", "Escáner dBm en vivo, bandas 2.4/5/6 GHz y canales",
+        "Wi-Fi Analyzer & Evil Twin Audit", "Analizador de Wi-Fi y Evil Twin",
+        "Live dBm scanner, OUI router vendor & passive Rogue AP audit", "Escáner dBm, marca del router (OUI) y auditoría pasiva Evil Twin",
         ToolCategory.CONNECTIVITY, Icons.Filled.WifiFind
     ),
     WIFI_PASSWORDS(

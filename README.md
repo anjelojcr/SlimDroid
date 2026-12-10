@@ -13,7 +13,7 @@ Completa **Caja de Herramientas del Sistema Android** (65+ utilidades) rediseña
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`DroidForge-v4.2.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`DroidForge-v4.2.1-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Conserva el mismo `applicationId` y firma V3 que SlimDroid `v2.0.1`+, así que actualiza directo desde el botón OTA sin perder tus perfiles).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
@@ -43,7 +43,7 @@ Completa **Caja de Herramientas del Sistema Android** (65+ utilidades) rediseña
 6. **Dispositivo (1)**:
    - **Revisión del dispositivo**: Diagnóstico de hardware, SoC, SELinux, Root/Shizuku, Treble, A/B, barras de RAM/almacenamiento, sensores y **pruebas interactivas** (test de pantalla/píxeles muertos, vibración y linterna).
 7. **Conectividad (4)**:
-   - **Administrador de hotspot** · **Analizador de Wi-Fi** (escáner dBm en vivo, bandas 2.4/5/6 GHz y congestión de canales) · **Gestor de contraseña Wi-Fi + QR** · **Herramientas NFC** (lector UID/NDEF y escritor de Texto/URL).
+   - **DNS Privado 1-Tap (DoT)** · **Firewall sin VPN** · **Administrador de hotspot** · **Analizador de Wi-Fi** (escáner dBm en vivo, bandas 2.4/5/6 GHz, congestión de canales, **fabricante OUI del router** y **auditoría pasiva de Evil Twin / Rogue AP**) · **Gestor de contraseña Wi-Fi + QR** · **Herramientas NFC** (lector UID/NDEF y escritor de Texto/URL).
 8. **Ajustes rápidos del sistema (6 acciones instantáneas + Desarrollador + Respaldo)**:
    - **Bloquear rotación de pantalla (0°/90°/180°/270°)** · **Desactivar animación del teclado** · **Desactivar sugerencia de rotación** · **Quitar advertencia de volumen alto** · **Reiniciar System UI** · **Restablecer rotación** · **Opciones de desarrollador completas** · **Respaldo JSON y Actualizador directo desde GitHub Releases**.
 
