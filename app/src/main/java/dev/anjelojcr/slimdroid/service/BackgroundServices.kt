@@ -671,13 +671,19 @@ class BootReceiver : BroadcastReceiver() {
             SlimDroidWidgetProvider.updateAll(context)
 
             val bootProfileId = BootAutoStartPrefs.getBootProfileId(context)
-            if (bootProfileId != null) {
+            val reapplyHighVol = DeveloperOptionsManager.isHighVolumeBypassPersisted(context)
+            if (bootProfileId != null || reapplyHighVol) {
                 val pending = goAsync()
                 thread(name = "BootProfileApply", isDaemon = true) {
                     try {
                         CommandExecutor.init(context)
-                        val profile = ProfileManager.getAll(context).find { it.id == bootProfileId }
-                        if (profile != null) ProfileManager.apply(context, profile)
+                        if (reapplyHighVol) {
+                            DeveloperOptionsManager.setHighVolumeWarningDisabled(context, true)
+                        }
+                        if (bootProfileId != null) {
+                            val profile = ProfileManager.getAll(context).find { it.id == bootProfileId }
+                            if (profile != null) ProfileManager.apply(context, profile)
+                        }
                     } finally {
                         pending.finish()
                     }

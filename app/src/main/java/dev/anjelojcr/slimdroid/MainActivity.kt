@@ -1,6 +1,7 @@
 package dev.anjelojcr.slimdroid
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
@@ -9,19 +10,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.ShizukuEngine
+import dev.anjelojcr.slimdroid.tools.HiddenSettingsCatalogManager
+import dev.anjelojcr.slimdroid.tools.HomeShortcutPinManager
 import dev.anjelojcr.slimdroid.ui.SlimDroidRoot
 import dev.anjelojcr.slimdroid.ui.theme.SlimDroidTheme
 import rikka.shizuku.Shizuku
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
 
     private var shizukuSignal by mutableIntStateOf(0)
     private var themeSignal by mutableIntStateOf(0)
+    private var shortcutToolRoute by mutableStateOf<String?>(null)
+    private var shortcutSignal by mutableIntStateOf(0)
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         shizukuSignal++
@@ -49,6 +56,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         CommandExecutor.init(this)
+        handleShortcutIntent(intent)
 
         runCatching {
             Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
@@ -63,8 +71,61 @@ class MainActivity : ComponentActivity() {
                 SlimDroidRoot(
                     shizukuSignal = shizukuSignal,
                     onThemeChanged = { themeSignal++ },
-                    onLanguageChanged = { recreate() }
+                    onLanguageChanged = { recreate() },
+                    shortcutToolRoute = shortcutToolRoute,
+                    shortcutSignal = shortcutSignal
                 )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShortcutIntent(intent)
+    }
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        intent ?: return
+        val tool = intent.getStringExtra(HomeShortcutPinManager.EXTRA_OPEN_TOOL)
+        if (!tool.isNullOrBlank()) {
+            shortcutToolRoute = tool
+            shortcutSignal++
+            return
+        }
+        val hiddenId = intent.getStringExtra(HomeShortcutPinManager.EXTRA_HIDDEN_ID)
+        if (!hiddenId.isNullOrBlank()) {
+            val entry = HiddenSettingsCatalogManager.curatedEntries.firstOrNull { it.id == hiddenId }
+            if (entry != null) {
+                thread(name = "HiddenShortcutLaunch", isDaemon = true) {
+                    val (ok, _) = HiddenSettingsCatalogManager.launchEntry(this@MainActivity, entry)
+                    if (!ok) {
+                        runOnUiThread {
+                            Toast.makeText(
+                                this@MainActivity,
+                                AppLocaleManager.tr(this@MainActivity, "No disponible en esta ROM (prueba Shizuku/Root)", "Unavailable on this ROM (try Shizuku/Root)"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            }
+            return
+        }
+        val hiddenPkg = intent.getStringExtra(HomeShortcutPinManager.EXTRA_HIDDEN_PKG)
+        val hiddenCls = intent.getStringExtra(HomeShortcutPinManager.EXTRA_HIDDEN_CLS)
+        if (!hiddenPkg.isNullOrBlank() && !hiddenCls.isNullOrBlank()) {
+            thread(name = "HiddenActShortcutLaunch", isDaemon = true) {
+                val (ok, _) = HiddenSettingsCatalogManager.launchActivityComponent(this@MainActivity, hiddenPkg, hiddenCls, exported = true)
+                if (!ok) {
+                    runOnUiThread {
+                        Toast.makeText(
+                            this@MainActivity,
+                            AppLocaleManager.tr(this@MainActivity, "Requiere Shizuku o Root para abrir esta actividad", "Requires Shizuku or Root to launch this activity"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
         }
     }

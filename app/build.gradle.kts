@@ -13,8 +13,8 @@ android {
         applicationId = "dev.anjelojcr.slimdroid"
         minSdk = 24
         targetSdk = 36
-        versionCode = 16
-        versionName = "4.1.1"
+        versionCode = 17
+        versionName = "4.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -42,10 +42,13 @@ import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SettingsSuggest
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.TouchApp
@@ -129,7 +132,9 @@ fun DeveloperScreen(
     onOpenColorPicker: () -> Unit = {},
     onOpenDesignTools: () -> Unit = {},
     onOpenTextExtractor: () -> Unit = {},
-    onOpenDevLab: () -> Unit = {}
+    onOpenDevLab: () -> Unit = {},
+    onOpenIntentTester: () -> Unit = {},
+    onOpenHiddenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -212,6 +217,10 @@ fun DeveloperScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DevShortcutTile(tr("Copiar Texto", "Screen Text"), tr("De cualquier app", "Any screen"), Icons.Filled.TextFields, CategoryAccents.Automation, Modifier.weight(1f), onOpenTextExtractor)
                     DevShortcutTile("Dev Lab", "JSON · Hash · prop", Icons.Filled.DataObject, CategoryAccents.Device, Modifier.weight(1f), onOpenDevLab)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DevShortcutTile("Intent Tester", "URI · Extras · am", Icons.Filled.Terminal, CategoryAccents.Connectivity, Modifier.weight(1f), onOpenIntentTester)
+                    DevShortcutTile(tr("Ajustes Ocultos", "Hidden Settings"), tr("48+ menús OEM", "48+ OEM menus"), Icons.Filled.SettingsSuggest, CategoryAccents.QuickTweaks, Modifier.weight(1f), onOpenHiddenSettings)
                 }
             }
         }
@@ -653,10 +662,11 @@ fun OptimizerScreen() {
             }
         }
 
-        // All 8 exact metric toggles with live values
+        // All metric toggles with live values
         item {
+            val totalMetrics = SystemMeterMetric.entries.size
             Text(
-                text = tr("Métricas en pantalla (${enabledList.size}/8)", "Overlay Metrics (${enabledList.size}/8)"),
+                text = tr("Métricas en pantalla (${enabledList.size}/$totalMetrics)", "Overlay Metrics (${enabledList.size}/$totalMetrics)"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -673,6 +683,7 @@ fun OptimizerScreen() {
                 SystemMeterMetric.CPU_TEMP, SystemMeterMetric.BATTERY_TEMP -> Icons.Filled.Thermostat
                 SystemMeterMetric.RAM -> Icons.Filled.Memory
                 SystemMeterMetric.BATTERY_LEVEL, SystemMeterMetric.BATTERY_CURRENT -> Icons.Filled.BatteryChargingFull
+                SystemMeterMetric.NET_SPEED -> Icons.Filled.SwapVert
             }
             val accent = when (metric) {
                 SystemMeterMetric.FPS -> CategoryAccents.Connectivity
@@ -680,6 +691,7 @@ fun OptimizerScreen() {
                 SystemMeterMetric.GPU_FREQ -> CategoryAccents.SystemUi
                 SystemMeterMetric.RAM -> CategoryAccents.Apps
                 SystemMeterMetric.BATTERY_LEVEL, SystemMeterMetric.BATTERY_TEMP, SystemMeterMetric.BATTERY_CURRENT -> CategoryAccents.Battery
+                SystemMeterMetric.NET_SPEED -> CategoryAccents.Connectivity
             }
 
             Card(

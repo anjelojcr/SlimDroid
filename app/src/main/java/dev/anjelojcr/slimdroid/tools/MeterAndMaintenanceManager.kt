@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.MediaScannerConnection
+import android.net.TrafficStats
 import android.os.BatteryManager
 import android.os.Environment
+import android.os.SystemClock
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -27,7 +29,8 @@ enum class SystemMeterMetric(
     RAM("ram", true, "Uso de RAM", "RAM Usage", "Memoria RAM usada y total del dispositivo", "Used and total system RAM"),
     BATTERY_LEVEL("battery_level", true, "Nivel de batería", "Battery Level", "Porcentaje de carga actual", "Current battery charge percentage"),
     BATTERY_TEMP("battery_temp", false, "Temperatura de batería", "Battery Temperature", "Temperatura del sensor de batería (°C)", "Battery sensor temperature (°C)"),
-    BATTERY_CURRENT("battery_current", false, "Corriente de batería", "Battery Current", "Consumo o flujo de carga en miliamperios (mA)", "Live charge/discharge current (mA)");
+    BATTERY_CURRENT("battery_current", false, "Corriente de batería", "Battery Current", "Consumo o flujo de carga en miliamperios (mA)", "Live charge/discharge current (mA)"),
+    NET_SPEED("net_speed", false, "Velocidad de red", "Network Speed", "Tráfico en vivo de descarga y subida (KB/s · MB/s)", "Live download & upload traffic rate (KB/s · MB/s)");
 
     fun displayLabel(es: Boolean): String = if (es) labelEs else labelEn
     fun displayDesc(es: Boolean): String = if (es) descEs else descEn
@@ -125,7 +128,9 @@ data class FullMeterSnapshot(
     val ramAvailMb: Long,
     val batteryLevelPct: Int,
     val batteryTempC: Float,
-    val batteryCurrentMa: Float
+    val batteryCurrentMa: Float,
+    val netDownBytesPerSec: Long = 0L,
+    val netUpBytesPerSec: Long = 0L
 )
 
 object SystemMeterReader {
@@ -154,6 +159,63 @@ object SystemMeterReader {
 
     @Volatile
     private var cachedSnapshot: FullMeterSnapshot? = null
+
+    @Volatile
+    private var lastRxBytes: Long = -1L
+
+    @Volatile
+    private var lastTxBytes: Long = -1L
+
+    @Volatile
+    private var lastNetSampleMs: Long = 0L
+
+    @Volatile
+    private var lastDownBps: Long = 0L
+
+    @Volatile
+    private var lastUpBps: Long = 0L
+
+    internal fun formatBytesPerSec(bytesPerSec: Long, compact: Boolean = false): String {
+        val bps = bytesPerSec.coerceAtLeast(0L)
+        return when {
+            bps < 1024L -> if (compact) "${bps}B" else "$bps B/s"
+            bps < 1024L * 1024L -> {
+                val kb = bps / 1024L
+                if (compact) "${kb}K" else "$kb KB/s"
+            }
+            else -> {
+                val mb = bps / 1_048_576.0
+                if (compact) String.format(Locale.US, "%.1fM", mb)
+                else String.format(Locale.US, "%.2f MB/s", mb)
+            }
+        }
+    }
+
+    private fun sampleNetworkSpeed(): Pair<Long, Long> {
+        val rx = runCatching { TrafficStats.getTotalRxBytes() }.getOrDefault(TrafficStats.UNSUPPORTED.toLong())
+        val tx = runCatching { TrafficStats.getTotalTxBytes() }.getOrDefault(TrafficStats.UNSUPPORTED.toLong())
+        if (rx < 0L || tx < 0L) return lastDownBps to lastUpBps
+        val now = SystemClock.elapsedRealtime()
+        val prevMs = lastNetSampleMs
+        val prevRx = lastRxBytes
+        val prevTx = lastTxBytes
+        if (prevMs == 0L || prevRx < 0L || prevTx < 0L) {
+            lastRxBytes = rx
+            lastTxBytes = tx
+            lastNetSampleMs = now
+            return 0L to 0L
+        }
+        val elapsed = now - prevMs
+        if (elapsed < 250L) return lastDownBps to lastUpBps
+        val down = (((rx - prevRx).coerceAtLeast(0L)) * 1000L) / elapsed
+        val up = (((tx - prevTx).coerceAtLeast(0L)) * 1000L) / elapsed
+        lastRxBytes = rx
+        lastTxBytes = tx
+        lastNetSampleMs = now
+        lastDownBps = down
+        lastUpBps = up
+        return down to up
+    }
 
     internal fun normalizeFreqToMhz(raw: Long): Int {
         if (raw <= 0L) return 0
@@ -378,6 +440,8 @@ object SystemMeterReader {
         val rawCurrent = runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0 }.getOrDefault(0)
         val currentMa = if (kotlin.math.abs(rawCurrent) > 10_000) rawCurrent / 1000f else rawCurrent.toFloat()
 
+        val (downBps, upBps) = sampleNetworkSpeed()
+
         return FullMeterSnapshot(
             fps = prev?.fps ?: RefreshRateManager.getActiveRate(context).toInt(),
             cpuFreqMhz = prev?.cpuFreqMhz,
@@ -388,7 +452,9 @@ object SystemMeterReader {
             ramAvailMb = availMb,
             batteryLevelPct = pct,
             batteryTempC = batTempC,
-            batteryCurrentMa = currentMa
+            batteryCurrentMa = currentMa,
+            netDownBytesPerSec = downBps,
+            netUpBytesPerSec = upBps
         )
     }
 
@@ -418,6 +484,7 @@ object SystemMeterReader {
             SystemMeterMetric.BATTERY_LEVEL -> "${snap.batteryLevelPct}%"
             SystemMeterMetric.BATTERY_TEMP -> String.format(Locale.US, "%.1f °C", snap.batteryTempC)
             SystemMeterMetric.BATTERY_CURRENT -> String.format(Locale.US, "%.0f mA", snap.batteryCurrentMa)
+            SystemMeterMetric.NET_SPEED -> "↓ ${formatBytesPerSec(snap.netDownBytesPerSec)} · ↑ ${formatBytesPerSec(snap.netUpBytesPerSec)}"
         }
     }
 
@@ -431,6 +498,7 @@ object SystemMeterReader {
             SystemMeterMetric.BATTERY_LEVEL -> "BAT ${snap.batteryLevelPct}%"
             SystemMeterMetric.BATTERY_TEMP -> "BAT ${String.format(Locale.US, "%.1f°C", snap.batteryTempC)}"
             SystemMeterMetric.BATTERY_CURRENT -> "${String.format(Locale.US, "%.0f", snap.batteryCurrentMa)}mA"
+            SystemMeterMetric.NET_SPEED -> "↓${formatBytesPerSec(snap.netDownBytesPerSec, compact = true)} ↑${formatBytesPerSec(snap.netUpBytesPerSec, compact = true)}"
         }
     }
 }

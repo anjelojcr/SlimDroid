@@ -76,6 +76,11 @@ object DeveloperOptionsManager {
     private const val SHOW_TOUCHES_KEY = "show_touches"
     private const val ROTATION_SUGGESTIONS_KEY = "show_rotation_suggestions"
     private const val SAFE_VOLUME_STATE_KEY = "audio_safe_volume_state"
+    private const val SAFE_MEDIA_VOL_ENABLED_KEY = "safe_media_volume_enabled"
+    private const val UNSAFE_VOLUME_ACTIVE_MS_KEY = "unsafe_volume_music_active_ms"
+    private const val SAFE_CSD_NEXT_WARN_KEY = "audio_safe_csd_next_warning"
+    private const val PREFS_DEV_STATE = "dev_opts_state"
+    private const val KEY_HIGH_VOL_BYPASS = "high_volume_bypass_enabled"
     private const val STAY_AWAKE_KEY = "stay_on_while_plugged_in"
     private const val STRICT_MODE_PROP = "persist.sys.strictmode.visual"
     private const val FORCE_MSAA_PROP = "debug.egl.force_msaa"
@@ -144,11 +149,53 @@ object DeveloperOptionsManager {
     fun setAutoRotation(context: Context, enabled: Boolean): Boolean =
         SystemSettingsManager.writeSystemInt(context, Settings.System.ACCELEROMETER_ROTATION, if (enabled) 1 else 0)
 
-    fun isHighVolumeWarningDisabled(context: Context): Boolean =
-        SystemSettingsManager.readGlobalInt(context.contentResolver, SAFE_VOLUME_STATE_KEY, 3) == 1
+    fun buildHighVolumeBypassScript(disabled: Boolean): String = if (disabled) {
+        "settings put global $SAFE_VOLUME_STATE_KEY 2; " +
+            "settings put global $SAFE_MEDIA_VOL_ENABLED_KEY 0; " +
+            "settings put global $UNSAFE_VOLUME_ACTIVE_MS_KEY 0; " +
+            "settings put global $SAFE_CSD_NEXT_WARN_KEY 999999.0; " +
+            "setprop audio.safemedia.bypass true 2>/dev/null; true"
+    } else {
+        "settings put global $SAFE_VOLUME_STATE_KEY 3; " +
+            "settings delete global $SAFE_MEDIA_VOL_ENABLED_KEY; " +
+            "settings delete global $UNSAFE_VOLUME_ACTIVE_MS_KEY; " +
+            "settings delete global $SAFE_CSD_NEXT_WARN_KEY; " +
+            "setprop audio.safemedia.bypass false 2>/dev/null; true"
+    }
 
-    fun setHighVolumeWarningDisabled(context: Context, disabled: Boolean): Boolean =
-        SystemSettingsManager.writeGlobalInt(context, SAFE_VOLUME_STATE_KEY, if (disabled) 1 else 3)
+    fun isHighVolumeBypassPersisted(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_DEV_STATE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_HIGH_VOL_BYPASS, false)
+
+    fun isHighVolumeWarningDisabled(context: Context): Boolean {
+        val state = SystemSettingsManager.readGlobalInt(context.contentResolver, SAFE_VOLUME_STATE_KEY, 3)
+        return state == 2 || state == 1
+    }
+
+    fun setHighVolumeWarningDisabled(context: Context, disabled: Boolean): Boolean {
+        val targetState = if (disabled) 2 else 3
+        val baseOk = SystemSettingsManager.writeGlobalInt(context, SAFE_VOLUME_STATE_KEY, targetState)
+        val batchOk = if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
+            CommandExecutor.execute(arrayOf("sh", "-c", buildHighVolumeBypassScript(disabled))).isSuccess
+        } else {
+            if (disabled) {
+                SystemSettingsManager.writeGlobalInt(context, SAFE_MEDIA_VOL_ENABLED_KEY, 0)
+                SystemSettingsManager.writeGlobalInt(context, UNSAFE_VOLUME_ACTIVE_MS_KEY, 0)
+                SystemSettingsManager.writeGlobalString(context, SAFE_CSD_NEXT_WARN_KEY, "999999.0")
+            } else {
+                SystemSettingsManager.writeGlobalString(context, SAFE_MEDIA_VOL_ENABLED_KEY, null)
+                SystemSettingsManager.writeGlobalString(context, UNSAFE_VOLUME_ACTIVE_MS_KEY, null)
+                SystemSettingsManager.writeGlobalString(context, SAFE_CSD_NEXT_WARN_KEY, null)
+            }
+            false
+        }
+        val ok = baseOk || batchOk
+        if (ok) {
+            context.getSharedPreferences(PREFS_DEV_STATE, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_HIGH_VOL_BYPASS, disabled).apply()
+        }
+        return ok
+    }
 
     fun isForceRtl(): Boolean = SystemSettingsManager.getProp(FORCE_RTL_PROP) == "1"
 

@@ -6,25 +6,25 @@
 
 > **Language / Idioma:** [🇪🇸 Español](README.md) | **🇬🇧 English**
 
-Complete **Android System Toolbox** (60+ tools) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts/loupe, **DevTools Pro Suite** (Binary AXML Manifest decoder, DEX & Packer explorer, 9x pixel Color Picker, floating Grid & Ruler overlay, Universal Screen Text Copy, and JSON/Hash/getprop Lab), **Global Search**, Home Screen Widget, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
+Complete **Android System Toolbox** (65+ tools) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts/loupe, **Hidden Settings Hub (48+ multi-OEM secret menus + `com.android.settings` crawler, 100% offline)**, **1-Tap Private DNS (AdGuard/Cloudflare/Quad9/Mullvad)**, **DevTools Pro Suite**, **Intent & Deep Link Tester**, **Speaker Water-Eject (165–420 Hz) + OLED & Multi-Touch Tester**, **Global Search**, Home Screen tool shortcuts, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
 
 [![Latest Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Download%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![License GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 ## Download & Install
 
-1. Download the signed **`DroidForge-v4.1.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`DroidForge-v4.2.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(Keeps the same `applicationId` and V3 keystore as SlimDroid `v2.0.1`+, so in-app OTA updates seamlessly preserve all your settings).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
-## Complete Feature Suite (60+ Tools)
+## Complete Feature Suite (65+ Tools)
 
 ### Main Tabs (Scrollable Material 3 Floating Dock + Global Search)
 - **Home**: Live telemetry cockpit (free RAM, Battery %/°C, Free Storage, Display Hz/DPI), quick-action toggles (Caffeine, AOD, Game, RAM, SystemUI, Rotation), Animation Scales with **live preview**, direct numeric DPI input, and **Pro Quick Access** cards (No-VPN Firewall, Auto-Start, APK Inspector, Live Logcat).
 - **Maintenance**: 1-tap **Quick Clean**, **Deep RAM Analyzer (`dumpsys meminfo`)**, **Storage & Heavy Files Analyzer (>20 MB & old APKs)**, **Boot Auto-Start Manager (`BOOT_COMPLETED`)**, **Scheduled Maintenance**, cache trim, and **WhatsApp Cleaner**.
-- **System Meter**: **Live Java `Canvas` Multi-Series Telemetry Chart (CPU/Battery/RAM)** + customizable floating HUD (persisted drag position, opacity, text size, **click-through** game mode & screen-off pause) with 8 live metrics.
-- **Developer**: DevTools Pro launchpad (**Live Logcat**, **Interactive Wireframe UI Layout Inspector + XML export**, **9x Screen Color Picker**, **Floating Grid Guides, Ruler & Font Measurer**, **Universal Screen Text Copy**, and **JSON/Hash/Multiline/getprop Lab**), plus 18+ instant toggles (GPU Overdraw, 4x MSAA, Strict Mode, Stay Awake, Running Services & SystemUI Tuner).
-- **Tools**: 8 Material 3 Expressive categories, **batch-accelerated Multi-User UAD-ng Debloater with Force Remove & automatic APK backup**, **No-VPN Firewall**, **App/Manifest/DEX Inspector (native binary AXML decoder, DEX class & string explorer, Packer detector, full X.509 cert details & `.so` puller)**, **App Freezer**, and **Live Process Monitor**.
+- **System Meter**: **Live Java `Canvas` Multi-Series Telemetry Chart (CPU/Battery/RAM)** + customizable floating HUD (persisted drag position, opacity, text size, **click-through** game mode & screen-off pause) with **9 live metrics (including Live Network Speed ↓/↑ KB/s · MB/s)**.
+- **Developer**: DevTools Pro launchpad (**Live Logcat**, **Interactive Wireframe UI Layout Inspector + XML export**, **9x Screen Color Picker**, **Floating Grid Guides, Ruler & Font Measurer**, **Universal Screen Text Copy**, **JSON/Hash/Multiline/getprop Lab**, **Intent & Deep Link Tester**, and **Hidden Settings Hub**), plus 18+ instant toggles (GPU Overdraw, 4x MSAA, Strict Mode, Stay Awake, Running Services & SystemUI Tuner).
+- **Tools**: 8 Material 3 Expressive categories, **Hidden Settings Hub (48+ AOSP/MIUI/HyperOS/Samsung/OnePlus/Snapdragon/MTK secret menus + `com.android.settings` crawler + favorites + Home Screen pins)**, **1-Tap Private DNS (AdGuard/Cloudflare/Quad9/Mullvad/NextDNS)**, **Speaker Water-Eject (165–420 Hz) + OLED & Multi-Touch Tester**, **batch-accelerated Multi-User UAD-ng Debloater with Force Remove & automatic APK backup**, **No-VPN Firewall**, **App/Manifest/DEX Inspector**, and **Definitive High-Volume Warning Bypass (`audio_safe_volume_state=2` + CSD + auto-reapply on boot)**.
 - **Battery**: Native Java 270° animated circular arc gauge, live electrical telemetry (Temperature, Current mA, Voltage & Power in Watts), charge alerts, Doze/Saver presets, Doze Whitelist with visual app picker, and Alarm Revealer.
 - **Shell**: Cyber-console Terminal with native Java header, `EXIT` badge, **recent command history**, System Profiles + power-aware Foreground Watcher, and Notification Hub.
 - **Extras**: **Home Screen Widget**, **12 Quick Settings Tiles (including Layout Bounds & Grid Guides)**, **Auto-Start on Boot**, and **Visual App Pickers** for per-app Hz & DPI.

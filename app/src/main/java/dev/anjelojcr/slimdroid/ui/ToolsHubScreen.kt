@@ -39,7 +39,9 @@ import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HourglassBottom
@@ -63,12 +65,14 @@ import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SettingsSuggest
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -198,6 +202,11 @@ enum class ToolRoute(
         "Block apps from launching on boot (BOOT_COMPLETED)", "Bloquea apps que arrancan solas al encender Android",
         ToolCategory.APPS, Icons.Filled.PowerSettingsNew
     ),
+    INTENT_TESTER(
+        "Intent & Deep Link Tester", "Probador de Intents y Deep Links",
+        "Craft & fire Android Intents, URIs, extras & am start", "Construye y ejecuta Intents, URIs, extras y comandos am start",
+        ToolCategory.APPS, Icons.Filled.Terminal
+    ),
 
     // 2. Herramientas de APK (4)
     APK_ICON_CHANGER(
@@ -221,10 +230,15 @@ enum class ToolRoute(
         ToolCategory.APK_TOOLS, Icons.Filled.Apps
     ),
 
-    // 3. Accesos directos y automatización (9)
+    // 3. Accesos directos y automatización (10)
+    HIDDEN_SETTINGS(
+        "Hidden Settings Hub", "Ajustes Ocultos (Hidden Settings)",
+        "48+ secret AOSP/MIUI/Samsung/OnePlus menus & Settings browser", "48+ menús secretos AOSP/MIUI/Samsung/OnePlus y crawler de Settings",
+        ToolCategory.SHORTCUTS_AUTO, Icons.Filled.SettingsSuggest
+    ),
     SHORTCUTS(
-        "Shortcuts", "Accesos directos",
-        "Hidden Android settings & quick system launchers", "Ajustes ocultos de Android y accesos rápidos",
+        "Shortcuts & Home Pins", "Accesos directos y escritorio",
+        "Pin DroidForge tools to Home Screen & quick launchers", "Ancla herramientas al escritorio y accesos rápidos del sistema",
         ToolCategory.SHORTCUTS_AUTO, Icons.Filled.AppShortcut
     ),
     SCREENSHOTS(
@@ -388,8 +402,18 @@ enum class ToolRoute(
         "Find largest folders, >20 MB files & old APK installers", "Detecta carpetas pesadas, archivos >20 MB y APKs viejos",
         ToolCategory.DEVICE, Icons.Filled.Storage
     ),
+    AUDIO_DISPLAY_TEST(
+        "Speaker Water-Eject, OLED & Touch", "Altavoz (Agua Hz), OLED y Táctil",
+        "165–420 Hz water eject sweep, OLED burn-in & multi-touch test", "Expulsión de agua 165–420 Hz, test OLED/píxeles y Multi-Touch",
+        ToolCategory.DEVICE, Icons.Filled.GraphicEq
+    ),
 
-    // 7. Conectividad (5)
+    // 7. Conectividad (6)
+    PRIVATE_DNS(
+        "1-Tap Private DNS (DoT)", "DNS Privado (1-Tap DoT)",
+        "AdGuard AdBlock, Cloudflare, Quad9, Mullvad & custom NextDNS", "AdGuard AdBlock, Cloudflare, Quad9, Mullvad o NextDNS en 1 toque",
+        ToolCategory.CONNECTIVITY, Icons.Filled.Dns
+    ),
     APP_FIREWALL(
         "No-VPN Firewall", "Firewall sin VPN",
         "Block per-app internet via NetPolicy & Root iptables", "Bloquea internet por app vía NetPolicy / iptables sin VPN",
@@ -576,7 +600,7 @@ fun ToolsHubScreen(
                         )
                         QuickToggleToolRow(
                             title = tr("Quitar advertencia de volumen alto", "Remove High Volume Warning"),
-                            subtitle = "audio_safe_volume_state=1",
+                            subtitle = tr("audio_safe_volume_state=2 + CSD (persiste al reiniciar)", "audio_safe_volume_state=2 + CSD (auto-reapplies on boot)"),
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             accent = CategoryAccents.QuickTweaks,
                             checked = disableHighVol,

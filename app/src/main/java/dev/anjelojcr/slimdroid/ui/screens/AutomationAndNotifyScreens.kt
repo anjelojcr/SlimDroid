@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.SettingsSuggest
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -77,6 +79,7 @@ import dev.anjelojcr.slimdroid.shell.SetupHelper
 import dev.anjelojcr.slimdroid.tools.BatteryTweaksManager
 import dev.anjelojcr.slimdroid.tools.ButtonActionType
 import dev.anjelojcr.slimdroid.tools.ButtonRemapperStore
+import dev.anjelojcr.slimdroid.tools.HomeShortcutPinManager
 import dev.anjelojcr.slimdroid.tools.NotifyHubStore
 import dev.anjelojcr.slimdroid.tools.NotifyRule
 import dev.anjelojcr.slimdroid.tools.NotifyRuleAction
@@ -892,9 +895,28 @@ fun QsTilesScreen() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
+fun ShortcutsScreen(
+    onOpenActivityLauncher: () -> Unit,
+    onOpenHiddenSettings: () -> Unit = {}
+) {
     val context = LocalContext.current
+    val canPin = remember { HomeShortcutPinManager.isPinSupported(context) }
+
+    val pinnableTools = listOf(
+        Triple("HIDDEN_SETTINGS", tr("Ajustes Ocultos", "Hidden Settings"), tr("Menús secretos OEM", "Secret OEM menus")),
+        Triple("PRIVATE_DNS", tr("DNS Privado", "Private DNS"), tr("AdGuard / Cloudflare", "AdGuard / Cloudflare")),
+        Triple("DEBLOATER", "Debloater", tr("Eliminar bloatware", "Remove bloatware")),
+        Triple("RAM_ANALYZER", tr("Analizar RAM", "RAM Analyzer"), tr("Uso profundo de RAM", "Deep RAM breakdown")),
+        Triple("APP_FIREWALL", tr("Firewall sin VPN", "No-VPN Firewall"), tr("Bloquear red por app", "Per-app net block")),
+        Triple("COLOR_PICKER", "Color Picker", tr("Lupa 9x HEX/RGB", "9x HEX/RGB loupe")),
+        Triple("LAYOUT_INSPECTOR", "Layout UI", tr("Wireframe + XML", "Wireframe + XML")),
+        Triple("INTENT_TESTER", "Intent Tester", tr("Deep Links & am start", "Deep Links & am start")),
+        Triple("AUDIO_DISPLAY_TEST", tr("Altavoz y OLED", "Speaker & OLED"), tr("Agua Hz y Multi-Touch", "Water Hz & Touch")),
+        Triple("LOGCAT_VIEWER", "Logcat", tr("Logs en vivo", "Live system logs"))
+    )
+
     val itemsList = listOf(
         tr("Opciones de desarrollador", "Developer Options") to { SetupHelper.openDeveloperOptions(context) },
         tr("Depuración inalámbrica", "Wireless Debugging") to { SetupHelper.openWirelessDebugging(context) },
@@ -919,13 +941,72 @@ fun ShortcutsScreen(onOpenActivityLauncher: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Button(onClick = onOpenActivityLauncher, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Abrir lanzador de actividades", "Open App Activity Launcher"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenHiddenSettings, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.SettingsSuggest, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr("Ajustes Ocultos", "Hidden Settings"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(onClick = onOpenActivityLauncher, modifier = Modifier.weight(1f)) {
+                    Text(tr("Actividades", "Activities"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
+
+        if (canPin) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.PushPin, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Text(
+                                tr("Anclar herramientas al escritorio", "Pin DroidForge Tools to Home Screen"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            tr("Toca cualquier chip para crear un icono directo en tu pantalla de inicio.", "Tap any chip to add a 1-tap shortcut icon to your Android home screen."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pinnableTools.forEach { (route, label, _) ->
+                                AssistChip(
+                                    onClick = {
+                                        val ok = HomeShortcutPinManager.pinToolShortcut(context, route, label)
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) AppLocaleManager.tr(context, "Acceso \"$label\" enviado al escritorio", "Shortcut \"$label\" sent to Home Screen")
+                                            else AppLocaleManager.tr(context, "Tu launcher no permite anclar accesos", "Launcher does not support pinned shortcuts"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    leadingIcon = { Icon(Icons.Filled.PushPin, null, Modifier.size(14.dp)) },
+                                    label = { Text(label, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                tr("Accesos rápidos de Android", "Quick Android System Shortcuts"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
         items(itemsList) { (label, action) ->
             Card(onClick = { action() }, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

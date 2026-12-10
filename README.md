@@ -6,25 +6,25 @@
 
 > **Idioma / Language:** **🇪🇸 Español** | [🇬🇧 English](README.en.md)
 
-Completa **Caja de Herramientas del Sistema Android** (60+ utilidades) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Suite DevTools Pro** (AXML Manifest real, Explorador DEX/Packer, Color Picker con lupa 9x, Guías/Regla flotante, Extractor de texto de pantalla y Laboratorio JSON/Hash/getprop), **Búsqueda Global**, widget de escritorio y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
+Completa **Caja de Herramientas del Sistema Android** (65+ utilidades) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Hub de Ajustes Ocultos (48+ menús secretos multi-OEM + crawler `com.android.settings`, 100% offline)**, **DNS Privado 1-Tap (AdGuard/Cloudflare/Quad9/Mullvad)**, **Suite DevTools Pro**, **Probador de Intents**, **Limpiador de Altavoz (Agua Hz) + OLED + Multi-Touch**, **Búsqueda Global**, accesos anclables al escritorio y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
 
 [![Último Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Descargar%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-blue.svg)](LICENSE)
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`DroidForge-v4.1.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`DroidForge-v4.2.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Conserva el mismo `applicationId` y firma V3 que SlimDroid `v2.0.1`+, así que actualiza directo desde el botón OTA sin perder tus perfiles).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
-## Funcionalidades Completas (60+ Herramientas)
+## Funcionalidades Completas (65+ Herramientas)
 
 ### Pestañas Principales (Dock flotante Material 3 deslizable + Búsqueda Global)
 - **Inicio**: Cockpit de telemetría en vivo (RAM libre, Batería %/°C, Espacio libre, Pantalla Hz/DPI), controles rápidos (Cafeína, AOD, Juegos, RAM, SystemUI, Rotación), escalas de animación con **probador en vivo**, cuadro numérico directo de DPI y **Accesos rápidos Pro** (Firewall sin VPN, Autoarranque, Inspector APK, Logcat).
 - **Mantenimiento**: **Limpieza rápida**, **Analizador profundo de RAM (`dumpsys meminfo`)**, **Analizador de Almacenamiento y Archivos Pesados (>20 MB y APKs antiguos)**, **Gestor de Autoarranque (`BOOT_COMPLETED`)**, **Mantenimiento programado**, caché global y **Limpiador de WhatsApp**.
-- **Medidor del sistema**: **Gráfica histórica en tiempo real en Java `Canvas` (CPU/Batería/RAM)** + superposición flotante personalizable (posición guardada, opacidad, texto, modo **tocar a través** y pausa con pantalla apagada) con 8 métricas en vivo.
-- **Desarrollador**: Launchpad DevTools Pro (**Logcat en vivo**, **Inspector Layout UI con mapa interactivo + XML**, **Selector de Color 9x**, **Guías/Regla flotante y medidor de fuentes**, **Copiar Texto de cualquier app** y **Laboratorio JSON/Hash/Multilínea/getprop**), más 18+ toggles instantáneos (Sobredibujado GPU, MSAA 4x, Modo Estricto, Pantalla activa al cargar, Servicios activos y SystemUI Tuner).
-- **Herramientas**: 8 categorías Material 3 Expressive, **Debloater UAD-ng con `executeBatch` + Multi-Usuario + Eliminar a la fuerza con respaldo APK**, **Firewall sin VPN**, **Inspector APK con decodificador binario AXML de `AndroidManifest.xml`, explorador de clases/strings DEX, detector de Packers/Protectores, certificado X.509 completo y extractor `.so`**, **Congelador de apps** y **Monitor de procesos**.
+- **Medidor del sistema**: **Gráfica histórica en tiempo real en Java `Canvas` (CPU/Batería/RAM)** + superposición flotante personalizable (posición guardada, opacidad, texto, modo **tocar a través** y pausa con pantalla apagada) con **9 métricas en vivo (incluyendo Velocidad de red ↓/↑ KB/s · MB/s)**.
+- **Desarrollador**: Launchpad DevTools Pro (**Logcat en vivo**, **Inspector Layout UI con mapa interactivo + XML**, **Selector de Color 9x**, **Guías/Regla flotante y medidor de fuentes**, **Copiar Texto de cualquier app**, **Laboratorio JSON/Hash/Multilínea/getprop**, **Probador de Intents/Deep Links** y **Ajustes Ocultos**), más 18+ toggles instantáneos (Sobredibujado GPU, MSAA 4x, Modo Estricto, Pantalla activa al cargar, Servicios activos y SystemUI Tuner).
+- **Herramientas**: 8 categorías Material 3 Expressive, **Hub de Ajustes Ocultos (48+ menús AOSP/MIUI/HyperOS/Samsung/OnePlus/Snapdragon/MTK + explorador de `com.android.settings` + favoritos + anclaje al escritorio)**, **DNS Privado 1-Tap (AdGuard/Cloudflare/Quad9/Mullvad/NextDNS)**, **Altavoz (Expulsar Agua 165–420 Hz) + Test OLED + Multi-Touch**, **Debloater UAD-ng con `executeBatch` + Multi-Usuario + Eliminar a la fuerza con respaldo APK**, **Firewall sin VPN**, **Inspector APK (AXML/DEX/Packer/X.509/`.so`)** y **Quitar advertencia de volumen alto (`audio_safe_volume_state=2` + CSD + persistencia al reiniciar)**.
 - **Batería**: Medidor circular animado de 270° en Java (`Canvas`), telemetría en vivo (Temperatura, Corriente mA, Voltaje y Potencia en Watts), alertas de carga baja/máxima, perfiles Doze/Ahorro, lista blanca de Doze con selector visual de apps y revelador de alarmas.
 - **Shell**: Consola interactiva con cabecera cyber-terminal en Java, indicador `EXIT`, **historial reciente de comandos**, Perfiles del sistema + servicio inteligente con pausa en reposo, y Centro de notificaciones.
 - **Extra**: **Widget de escritorio**, **12 Mosaicos de Ajustes Rápidos (incluyendo Límites de diseño y Guías/Regla)**, **Arranque automático al reiniciar** y **Selector visual de apps** en Hz/DPI por app.

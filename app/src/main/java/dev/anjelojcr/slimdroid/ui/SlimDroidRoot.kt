@@ -91,6 +91,7 @@ import dev.anjelojcr.slimdroid.ui.screens.AppFreezerScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppOpsScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppStandbyBucketsScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppThreadingScreen
+import dev.anjelojcr.slimdroid.ui.screens.AudioDisplayCalibrationScreen
 import dev.anjelojcr.slimdroid.ui.screens.AutoForceStopScreen
 import dev.anjelojcr.slimdroid.ui.screens.BatteryHealthScreen
 import dev.anjelojcr.slimdroid.ui.screens.BatteryTweaksScreen
@@ -108,8 +109,10 @@ import dev.anjelojcr.slimdroid.ui.screens.GameModeScreen
 import dev.anjelojcr.slimdroid.ui.screens.GlobalSearchSheet
 import dev.anjelojcr.slimdroid.ui.screens.GraphicsApiOverrideScreen
 import dev.anjelojcr.slimdroid.ui.screens.GraphicsHwuiScreen
+import dev.anjelojcr.slimdroid.ui.screens.HiddenSettingsScreen
 import dev.anjelojcr.slimdroid.ui.screens.HomeDashboardScreen
 import dev.anjelojcr.slimdroid.ui.screens.HotspotManagerScreen
+import dev.anjelojcr.slimdroid.ui.screens.IntentTesterScreen
 import dev.anjelojcr.slimdroid.ui.screens.LayoutInspectorScreen
 import dev.anjelojcr.slimdroid.ui.screens.LinkCleanerScreen
 import dev.anjelojcr.slimdroid.ui.screens.LiveActivityScreen
@@ -121,6 +124,7 @@ import dev.anjelojcr.slimdroid.ui.screens.OptimizerScreen
 import dev.anjelojcr.slimdroid.ui.screens.OtpCopierScreen
 import dev.anjelojcr.slimdroid.ui.screens.PerAppWidthScreen
 import dev.anjelojcr.slimdroid.ui.screens.PermissionsScreen
+import dev.anjelojcr.slimdroid.ui.screens.PrivateDnsScreen
 import dev.anjelojcr.slimdroid.ui.screens.ProcessMonitorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ProfilesScreen
 import dev.anjelojcr.slimdroid.ui.screens.QsTilesScreen
@@ -160,7 +164,9 @@ enum class MainTab(val labelEs: String, val labelEn: String, val icon: ImageVect
 fun SlimDroidRoot(
     shizukuSignal: Int,
     onThemeChanged: () -> Unit,
-    onLanguageChanged: () -> Unit = {}
+    onLanguageChanged: () -> Unit = {},
+    shortcutToolRoute: String? = null,
+    shortcutSignal: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -201,6 +207,26 @@ fun SlimDroidRoot(
         withContext(Dispatchers.IO) {
             rootAvailable = RootEngine.isAvailable(forceRecheck = false)
             backendStatus = CommandExecutor.resolveStatus(checkRoot = true)
+        }
+    }
+
+    LaunchedEffect(shortcutSignal, shortcutToolRoute) {
+        if (!shortcutToolRoute.isNullOrBlank()) {
+            val target = ToolRoute.entries.firstOrNull { it.name.equals(shortcutToolRoute, ignoreCase = true) }
+            if (target != null) {
+                openExclusionsTab = false
+                when (target) {
+                    ToolRoute.DEVELOPER -> {
+                        activeTool = null
+                        currentTab = MainTab.DEVELOPER
+                    }
+                    ToolRoute.OPTIMIZER -> {
+                        activeTool = null
+                        currentTab = MainTab.SYSTEM_METER
+                    }
+                    else -> activeTool = target
+                }
+            }
         }
     }
 
@@ -336,6 +362,7 @@ fun SlimDroidRoot(
                     ToolRoute.APP_OPS -> AppOpsScreen()
                     ToolRoute.APP_FREEZER -> AppFreezerScreen()
                     ToolRoute.APP_AUTOSTART -> AppAutoStartScreen()
+                    ToolRoute.INTENT_TESTER -> IntentTesterScreen()
 
                     // APK Tools
                     ToolRoute.APK_ICON_CHANGER -> ApkIconChangerScreen()
@@ -344,7 +371,11 @@ fun SlimDroidRoot(
                     ToolRoute.APP_DEEP_INSPECTOR -> AppDeepInspectorScreen(initialPackage = inspectTargetPackage)
 
                     // Shortcuts & Automation
-                    ToolRoute.SHORTCUTS -> ShortcutsScreen(onOpenActivityLauncher = { activeTool = ToolRoute.ACTIVITY_LAUNCHER })
+                    ToolRoute.HIDDEN_SETTINGS -> HiddenSettingsScreen()
+                    ToolRoute.SHORTCUTS -> ShortcutsScreen(
+                        onOpenActivityLauncher = { activeTool = ToolRoute.ACTIVITY_LAUNCHER },
+                        onOpenHiddenSettings = { activeTool = ToolRoute.HIDDEN_SETTINGS }
+                    )
                     ToolRoute.SCREENSHOTS -> ScreenshotActionsScreen()
                     ToolRoute.LIVE_ACTIVITY -> LiveActivityScreen()
                     ToolRoute.OTP_COPIER -> OtpCopierScreen()
@@ -381,9 +412,11 @@ fun SlimDroidRoot(
                     // Device
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()
                     ToolRoute.STORAGE_ANALYZER -> StorageAnalyzerScreen()
+                    ToolRoute.AUDIO_DISPLAY_TEST -> AudioDisplayCalibrationScreen()
                     ToolRoute.DEV_UTILITY_LAB -> DevUtilityLabScreen()
 
                     // Connectivity
+                    ToolRoute.PRIVATE_DNS -> PrivateDnsScreen()
                     ToolRoute.APP_FIREWALL -> AppFirewallScreen()
                     ToolRoute.HOTSPOT -> HotspotManagerScreen()
                     ToolRoute.WIFI_ANALYZER -> WifiAnalyzerScreen()
@@ -397,7 +430,9 @@ fun SlimDroidRoot(
                         onOpenColorPicker = { activeTool = ToolRoute.COLOR_PICKER },
                         onOpenDesignTools = { activeTool = ToolRoute.DESIGN_TOOLS },
                         onOpenTextExtractor = { activeTool = ToolRoute.SCREEN_TEXT_COPY },
-                        onOpenDevLab = { activeTool = ToolRoute.DEV_UTILITY_LAB }
+                        onOpenDevLab = { activeTool = ToolRoute.DEV_UTILITY_LAB },
+                        onOpenIntentTester = { activeTool = ToolRoute.INTENT_TESTER },
+                        onOpenHiddenSettings = { activeTool = ToolRoute.HIDDEN_SETTINGS }
                     )
                     ToolRoute.SETTINGS_BACKUP -> SettingsAndBackupScreen(
                         onOpenSetup = { showSetupDialog = true },
@@ -445,7 +480,9 @@ fun SlimDroidRoot(
                         onOpenColorPicker = { activeTool = ToolRoute.COLOR_PICKER },
                         onOpenDesignTools = { activeTool = ToolRoute.DESIGN_TOOLS },
                         onOpenTextExtractor = { activeTool = ToolRoute.SCREEN_TEXT_COPY },
-                        onOpenDevLab = { activeTool = ToolRoute.DEV_UTILITY_LAB }
+                        onOpenDevLab = { activeTool = ToolRoute.DEV_UTILITY_LAB },
+                        onOpenIntentTester = { activeTool = ToolRoute.INTENT_TESTER },
+                        onOpenHiddenSettings = { activeTool = ToolRoute.HIDDEN_SETTINGS }
                     )
                     MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected ->
                         openExclusionsTab = false
