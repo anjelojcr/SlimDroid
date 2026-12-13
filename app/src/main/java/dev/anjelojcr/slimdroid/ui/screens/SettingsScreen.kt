@@ -37,7 +37,9 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Translate
@@ -84,12 +86,16 @@ import dev.anjelojcr.slimdroid.core.AppUpdater
 import dev.anjelojcr.slimdroid.core.ReleaseInfo
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.core.UpdateCheckResult
+import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.data.BackendStatus
+import dev.anjelojcr.slimdroid.tools.AppLockMode
 import dev.anjelojcr.slimdroid.tools.BackupManager
 import dev.anjelojcr.slimdroid.tools.BootAutoStartPrefs
 import dev.anjelojcr.slimdroid.tools.ProfileManager
+import dev.anjelojcr.slimdroid.tools.SecurityLockManager
 import dev.anjelojcr.slimdroid.tools.SystemResetManager
+import dev.anjelojcr.slimdroid.tools.ZeroBackgroundGuard
 import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import dev.anjelojcr.slimdroid.ui.theme.SlimDroidTheme
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +123,9 @@ fun SettingsAndBackupScreen(
     var pureBlack by remember {
         mutableStateOf(if (isPreview) false else SystemSettingsManager.isPureBlack(context))
     }
+    val es = isSpanishUi()
+    var lockMode by remember { mutableStateOf(if (isPreview) AppLockMode.OFF else SecurityLockManager.getMode(context)) }
+    var bgStatus by remember { mutableStateOf(ZeroBackgroundGuard.inspectActiveServices(es)) }
     var dynamicColor by remember {
         mutableStateOf(if (isPreview) true else SystemSettingsManager.isDynamicColor(context))
     }
@@ -262,6 +271,102 @@ fun SettingsAndBackupScreen(
                             backendStatus = backendStatus,
                             onClick = onOpenSetup
                         )
+                    }
+                }
+            }
+        }
+
+        // 3B. BIOMETRIC LOCK & ZERO-BACKGROUND GUARD (v5.0)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsSectionLabel(tr("Privacidad y Cero Segundo Plano", "Privacy & Zero-Background Mode"))
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SettingsIconBox(icon = Icons.Filled.Fingerprint, accent = CategoryAccents.Device, size = 34.dp, iconSize = 18.dp)
+                            Column {
+                                Text(tr("Bloqueo con Huella / PIN", "Biometric / Device PIN Lock"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    tr("Protege contraseñas Wi-Fi, Debloater, Panel Web y Ajustes.", "Protects Wi-Fi passwords, Debloater, Web Panel & Settings."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AppLockMode.entries.forEach { m ->
+                                FilterChip(
+                                    selected = lockMode == m,
+                                    onClick = {
+                                        if (m != AppLockMode.OFF && !isPreview && !SecurityLockManager.isDeviceSecure(context)) {
+                                            Toast.makeText(
+                                                context,
+                                                AppLocaleManager.tr(context, "Configura primero un PIN o huella en Android", "Set a device PIN or fingerprint in Android first"),
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            return@FilterChip
+                                        }
+                                        lockMode = m
+                                        if (!isPreview) SecurityLockManager.setMode(context, m)
+                                    },
+                                    label = { Text(m.label(es)) }
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SettingsIconBox(icon = Icons.Filled.PowerOff, accent = MaterialTheme.colorScheme.primary, size = 34.dp, iconSize = 18.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = if (bgStatus.isZeroBackground) tr("Cero segundo plano activo ✓", "Zero Background Active ✓")
+                                    else tr("${bgStatus.activeCount} servicio(s) en 2do plano", "${bgStatus.activeCount} background service(s) running"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (bgStatus.isZeroBackground) tr("DroidForge no consume RAM ni batería cuando no lo usas.", "DroidForge uses zero RAM or battery when closed.")
+                                    else bgStatus.activeNames.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                if (!isPreview) {
+                                    val stopped = ZeroBackgroundGuard.stopAllBackgroundServices(context)
+                                    autoStartWatcher = false
+                                    autoStartOverlay = false
+                                    bgStatus = ZeroBackgroundGuard.inspectActiveServices(es)
+                                    Toast.makeText(
+                                        context,
+                                        AppLocaleManager.tr(
+                                            context,
+                                            if (stopped > 0) "$stopped servicio(s) detenido(s). Modo 0 segundo plano activo."
+                                            else "Todo limpio: 0 servicios en segundo plano.",
+                                            if (stopped > 0) "Stopped $stopped service(s). Zero-background mode active."
+                                            else "Already clean: 0 background services running."
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(tr("Garantizar 0 servicios en 2do plano", "Enforce 0 Background Services"))
+                        }
                     }
                 }
             }

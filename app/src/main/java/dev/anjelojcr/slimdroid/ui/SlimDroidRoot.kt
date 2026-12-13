@@ -1,7 +1,10 @@
 package dev.anjelojcr.slimdroid.ui
 
+import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -66,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.R
+import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.AppUpdater
 import dev.anjelojcr.slimdroid.core.UpdateCheckResult
 import dev.anjelojcr.slimdroid.core.isSpanishUi
@@ -78,12 +84,21 @@ import dev.anjelojcr.slimdroid.ui.components.SetupDialog
 import dev.anjelojcr.slimdroid.ui.components.StatusPill
 import dev.anjelojcr.slimdroid.ui.components.StatusTone
 import dev.anjelojcr.slimdroid.ui.components.UpdateDialog
+import dev.anjelojcr.slimdroid.tools.AppLockMode
+import dev.anjelojcr.slimdroid.tools.BatteryHistoryManager
+import dev.anjelojcr.slimdroid.tools.FavoritesManager
+import dev.anjelojcr.slimdroid.tools.SecurityLockManager
 import dev.anjelojcr.slimdroid.ui.screens.ActivityHistoryScreen
 import dev.anjelojcr.slimdroid.ui.screens.ActivityLauncherScreen
 import dev.anjelojcr.slimdroid.ui.screens.AlarmRevealerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkExtractorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkIconChangerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkInstallerScreen
+import dev.anjelojcr.slimdroid.ui.screens.ApkPreScannerScreen
+import dev.anjelojcr.slimdroid.ui.screens.BatteryHistoryScreen
+import dev.anjelojcr.slimdroid.ui.screens.HardwareBenchmarkScreen
+import dev.anjelojcr.slimdroid.ui.screens.LocalWebPanelScreen
+import dev.anjelojcr.slimdroid.ui.screens.PrivacyAuditorScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppAutoStartScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppBackupScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppDeepInspectorScreen
@@ -195,6 +210,68 @@ fun SlimDroidRoot(
     var rootAvailable by remember { mutableStateOf(RootEngine.cachedStatus()) }
     var isCheckingRoot by remember { mutableStateOf(false) }
 
+    var lockMode by remember { mutableStateOf(SecurityLockManager.getMode(context)) }
+    var sessionUnlocked by remember { mutableStateOf(lockMode == AppLockMode.OFF) }
+    var pendingUnlockedRoute by remember { mutableStateOf<ToolRoute?>(null) }
+
+    val legacyUnlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            sessionUnlocked = true
+            pendingUnlockedRoute?.let { r ->
+                FavoritesManager.recordRecent(context, r.name)
+                activeTool = r
+                pendingUnlockedRoute = null
+            }
+        }
+    }
+
+    fun requestUnlock(targetRoute: ToolRoute? = null) {
+        pendingUnlockedRoute = targetRoute
+        SecurityLockManager.authenticatePlatform(
+            context = context,
+            title = AppLocaleManager.tr(context, "Desbloquear DroidForge", "Unlock DroidForge"),
+            subtitle = AppLocaleManager.tr(context, "Confirma tu huella o PIN del dispositivo", "Confirm your fingerprint or device PIN"),
+            onSuccess = {
+                sessionUnlocked = true
+                pendingUnlockedRoute?.let { r ->
+                    FavoritesManager.recordRecent(context, r.name)
+                    activeTool = r
+                    pendingUnlockedRoute = null
+                }
+            },
+            onFailure = { err ->
+                pendingUnlockedRoute = null
+                if (err.isNotBlank()) Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+            },
+            onLegacyIntent = { intent -> legacyUnlockLauncher.launch(intent) }
+        )
+    }
+
+    fun navigateToTool(selected: ToolRoute) {
+        openExclusionsTab = false
+        inspectTargetPackage = null
+        val curMode = SecurityLockManager.getMode(context)
+        lockMode = curMode
+        if (SecurityLockManager.requiresUnlockForRoute(curMode, selected.name, sessionUnlocked)) {
+            requestUnlock(selected)
+            return
+        }
+        when (selected) {
+            ToolRoute.DEVELOPER -> {
+                activeTool = null
+                currentTab = MainTab.DEVELOPER
+            }
+            ToolRoute.OPTIMIZER -> {
+                activeTool = null
+                currentTab = MainTab.SYSTEM_METER
+            }
+            else -> {
+                FavoritesManager.recordRecent(context, selected.name)
+                activeTool = selected
+            }
+        }
+    }
+
     fun triggerUpdateCheck(openDialog: Boolean) {
         if (openDialog) showUpdateDialog = true
         if (isCheckingUpdate) return
@@ -206,6 +283,12 @@ fun SlimDroidRoot(
     }
 
     LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            BatteryHistoryManager.recordForegroundSample(context)
+        }
+        if (SecurityLockManager.requiresUnlockForRoute(lockMode, null, sessionUnlocked)) {
+            requestUnlock(null)
+        }
         if (updateResult == null && !isCheckingUpdate) {
             updateResult = withContext(Dispatchers.IO) { AppUpdater.checkForUpdate() }
         }
@@ -241,6 +324,30 @@ fun SlimDroidRoot(
     BackHandler(enabled = activeTool != null) {
         activeTool = null
         openExclusionsTab = false
+    }
+
+    if (SecurityLockManager.requiresUnlockForRoute(lockMode, null, sessionUnlocked)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(32.dp)
+                ) {
+                    Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(tr("DroidForge bloqueado", "DroidForge Locked"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        tr("Usa tu huella, rostro o PIN del dispositivo para continuar.", "Authenticate with fingerprint, face or device PIN to continue."),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = { requestUnlock(null) }) {
+                        Text(tr("Desbloquear ahora", "Unlock Now"))
+                    }
+                }
+            }
+        }
+        return
     }
 
     Scaffold(
@@ -376,6 +483,7 @@ fun SlimDroidRoot(
                     ToolRoute.APK_ICON_CHANGER -> ApkIconChangerScreen()
                     ToolRoute.APK_EXTRACTOR -> ApkExtractorScreen()
                     ToolRoute.APK_INSTALLER -> ApkInstallerScreen()
+                    ToolRoute.APK_PRE_SCANNER -> ApkPreScannerScreen()
                     ToolRoute.APP_DEEP_INSPECTOR -> AppDeepInspectorScreen(initialPackage = inspectTargetPackage)
                     ToolRoute.APP_BACKUP -> AppBackupScreen()
 
@@ -429,11 +537,15 @@ fun SlimDroidRoot(
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()
                     ToolRoute.STORAGE_ANALYZER -> StorageAnalyzerScreen()
                     ToolRoute.AUDIO_DISPLAY_TEST -> AudioDisplayCalibrationScreen()
+                    ToolRoute.PRIVACY_AUDITOR -> PrivacyAuditorScreen()
+                    ToolRoute.HARDWARE_BENCHMARK -> HardwareBenchmarkScreen()
+                    ToolRoute.BATTERY_HISTORY -> BatteryHistoryScreen()
                     ToolRoute.DEV_UTILITY_LAB -> DevUtilityLabScreen()
 
                     // Connectivity
                     ToolRoute.PRIVATE_DNS -> PrivateDnsScreen()
                     ToolRoute.LAN_SCANNER -> LanScannerScreen()
+                    ToolRoute.LOCAL_WEB_PANEL -> LocalWebPanelScreen()
                     ToolRoute.APP_FIREWALL -> AppFirewallScreen()
                     ToolRoute.HOTSPOT -> HotspotManagerScreen()
                     ToolRoute.WIFI_ANALYZER -> WifiAnalyzerScreen()
@@ -465,13 +577,10 @@ fun SlimDroidRoot(
             } else {
                 when (currentTab) {
                     MainTab.HOME -> HomeDashboardScreen(
-                        onOpenRamAnalyzer = { activeTool = ToolRoute.RAM_ANALYZER },
-                        onOpenStorageAnalyzer = { activeTool = ToolRoute.STORAGE_ANALYZER },
+                        onOpenRamAnalyzer = { navigateToTool(ToolRoute.RAM_ANALYZER) },
+                        onOpenStorageAnalyzer = { navigateToTool(ToolRoute.STORAGE_ANALYZER) },
                         onOpenBatteryTab = { currentTab = MainTab.BATTERY },
-                        onOpenTool = { selected ->
-                            inspectTargetPackage = null
-                            activeTool = selected
-                        }
+                        onOpenTool = { selected -> navigateToTool(selected) }
                     )
                     MainTab.MAINTENANCE -> MaintenanceScreen(
                         onOpenExclusions = {
@@ -502,14 +611,7 @@ fun SlimDroidRoot(
                         onOpenIntentTester = { activeTool = ToolRoute.INTENT_TESTER },
                         onOpenHiddenSettings = { activeTool = ToolRoute.HIDDEN_SETTINGS }
                     )
-                    MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected ->
-                        openExclusionsTab = false
-                        when (selected) {
-                            ToolRoute.DEVELOPER -> currentTab = MainTab.DEVELOPER
-                            ToolRoute.OPTIMIZER -> currentTab = MainTab.SYSTEM_METER
-                            else -> activeTool = selected
-                        }
-                    })
+                    MainTab.TOOLS -> ToolsHubScreen(onOpenTool = { selected -> navigateToTool(selected) })
                     MainTab.BATTERY -> BatteryHubTab()
                     MainTab.SHELL -> PowerAutomationHubTab(backendStatus = backendStatus)
                 }
@@ -560,21 +662,7 @@ fun SlimDroidRoot(
 
     if (showGlobalSearch) {
         GlobalSearchSheet(
-            onOpenTool = { selected ->
-                openExclusionsTab = false
-                inspectTargetPackage = null
-                when (selected) {
-                    ToolRoute.DEVELOPER -> {
-                        activeTool = null
-                        currentTab = MainTab.DEVELOPER
-                    }
-                    ToolRoute.OPTIMIZER -> {
-                        activeTool = null
-                        currentTab = MainTab.SYSTEM_METER
-                    }
-                    else -> activeTool = selected
-                }
-            },
+            onOpenTool = { selected -> navigateToTool(selected) },
             onInspectApp = { pkg ->
                 inspectTargetPackage = pkg
                 activeTool = ToolRoute.APP_DEEP_INSPECTOR
@@ -662,6 +750,7 @@ private fun BatteryHubTab() {
     var sub by remember { mutableIntStateOf(0) }
     val tabs = listOf(
         tr("Salud y alertas", "Health & Alerts"),
+        tr("Historial", "History"),
         tr("Doze y energía", "Doze & Power"),
         tr("Wakelocks", "Wakelocks"),
         tr("Lista blanca", "Whitelist"),
@@ -686,9 +775,10 @@ private fun BatteryHubTab() {
         Box(modifier = Modifier.weight(1f)) {
             when (sub) {
                 0 -> BatteryHealthScreen()
-                1 -> BatteryTweaksScreen()
-                2 -> WakelockMonitorScreen()
-                3 -> DozeWhitelistScreen()
+                1 -> BatteryHistoryScreen()
+                2 -> BatteryTweaksScreen()
+                3 -> WakelockMonitorScreen()
+                4 -> DozeWhitelistScreen()
                 else -> AlarmRevealerScreen()
             }
         }

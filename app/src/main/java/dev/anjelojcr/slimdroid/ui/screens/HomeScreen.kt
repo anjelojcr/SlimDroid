@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,16 +42,20 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -90,9 +96,12 @@ import dev.anjelojcr.slimdroid.core.AnimationPreset
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.core.WidthPreset
+import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.AlwaysOnDisplayManager
 import dev.anjelojcr.slimdroid.tools.BatteryHealthManager
+import dev.anjelojcr.slimdroid.tools.FavoritesManager
+import dev.anjelojcr.slimdroid.tools.ZeroBackgroundGuard
 import dev.anjelojcr.slimdroid.tools.CaffeineManager
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
 import dev.anjelojcr.slimdroid.tools.GameModeController
@@ -715,7 +724,85 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Pro Quick Access Cards (DroidForge v4.0)
+        // Zero-Background Guarantee + Favorites & Recents Strip (DroidForge v5.0)
+        item {
+            val esUi = isSpanishUi()
+            var bgStatus by remember { mutableStateOf(ZeroBackgroundGuard.inspectActiveServices(esUi)) }
+            val pinnedRoutes = remember {
+                val favs = FavoritesManager.getFavoriteNames(context)
+                val recents = FavoritesManager.getRecentNames(context)
+                val merged = (favs + recents).distinct().take(6)
+                merged.mapNotNull { name -> ToolRoute.entries.firstOrNull { it.name == name } }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    onClick = {
+                        if (!bgStatus.isZeroBackground) {
+                            val stopped = ZeroBackgroundGuard.stopAllBackgroundServices(context)
+                            bgStatus = ZeroBackgroundGuard.inspectActiveServices(esUi)
+                            Toast.makeText(
+                                context,
+                                AppLocaleManager.tr(context, "$stopped servicio(s) detenido(s) · 0 en 2do plano", "Stopped $stopped service(s) · 0 background"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                AppLocaleManager.tr(context, "0 servicios activos en 2do plano ✓", "0 active background services ✓"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (bgStatus.isZeroBackground) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (bgStatus.isZeroBackground) tr("⚡ 0 servicios en 2do plano · 100% bajo demanda", "⚡ 0 background services · 100% on-demand")
+                            else tr("${bgStatus.activeCount} servicio(s) activo(s) — Toca para apagar todo", "${bgStatus.activeCount} service(s) running — Tap to stop all"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (pinnedRoutes.isNotEmpty()) {
+                    Text(
+                        text = tr("⭐ Favoritos y recientes", "⭐ Favorites & Recent"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pinnedRoutes.forEach { route ->
+                            AssistChip(
+                                onClick = { onOpenTool(route) },
+                                label = { Text(route.title(esUi), maxLines = 1, softWrap = false) },
+                                leadingIcon = { Icon(route.icon, null, modifier = Modifier.size(16.dp)) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pro Quick Access Cards (DroidForge v5.0)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -727,37 +814,37 @@ fun HomeDashboardScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     ProQuickShortcutCard(
-                        title = tr("Firewall sin VPN", "No-VPN Firewall"),
-                        subtitle = tr("Reglas por paquete", "Per-app rules"),
-                        icon = Icons.Filled.Shield,
-                        accent = CategoryAccents.Connectivity,
-                        onClick = { onOpenTool(ToolRoute.APP_FIREWALL) },
+                        title = tr("Doctor Errores", "Error Doctor"),
+                        subtitle = tr("APKs · Táctil · Crashes", "APKs · Touch · Crashes"),
+                        icon = Icons.Filled.MedicalServices,
+                        accent = CategoryAccents.Performance,
+                        onClick = { onOpenTool(ToolRoute.SYSTEM_DOCTOR) },
                         modifier = Modifier.weight(1f)
                     )
                     ProQuickShortcutCard(
-                        title = tr("Autoarranque", "Auto-Start"),
-                        subtitle = tr("Control de inicio", "Boot control"),
-                        icon = Icons.Filled.PowerSettingsNew,
-                        accent = CategoryAccents.Device,
-                        onClick = { onOpenTool(ToolRoute.APP_AUTOSTART) },
+                        title = tr("Escáner APK", "APK Pre-Scan"),
+                        subtitle = tr("ABI · Firma · Trackers", "ABI · Cert · Trackers"),
+                        icon = Icons.Filled.Security,
+                        accent = CategoryAccents.Apk,
+                        onClick = { onOpenTool(ToolRoute.APK_PRE_SCANNER) },
                         modifier = Modifier.weight(1f)
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     ProQuickShortcutCard(
-                        title = tr("Inspector APK", "APK Inspector"),
-                        subtitle = tr("Manifest, SHA & .so", "Manifest, SHA & .so"),
-                        icon = Icons.Filled.Apps,
-                        accent = CategoryAccents.SystemUi,
-                        onClick = { onOpenTool(ToolRoute.APP_DEEP_INSPECTOR) },
+                        title = tr("Privacidad", "Privacy Audit"),
+                        subtitle = tr("Cámara · Mic · GPS", "Cam · Mic · GPS"),
+                        icon = Icons.Filled.PrivacyTip,
+                        accent = CategoryAccents.Device,
+                        onClick = { onOpenTool(ToolRoute.PRIVACY_AUDITOR) },
                         modifier = Modifier.weight(1f)
                     )
                     ProQuickShortcutCard(
-                        title = tr("Logcat en vivo", "Live Logcat"),
-                        subtitle = tr("Consola del sistema", "System log console"),
-                        icon = Icons.Filled.BugReport,
-                        accent = CategoryAccents.Performance,
-                        onClick = { onOpenTool(ToolRoute.LOGCAT_VIEWER) },
+                        title = tr("Panel Web PC", "LAN Web Panel"),
+                        subtitle = tr("Wi-Fi + PIN · 0 BG", "Wi-Fi + PIN · 0 BG"),
+                        icon = Icons.Filled.Laptop,
+                        accent = CategoryAccents.Connectivity,
+                        onClick = { onOpenTool(ToolRoute.LOCAL_WEB_PANEL) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -771,29 +858,29 @@ fun HomeDashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ProQuickShortcutCard(
-                        title = tr("Doctor Errores", "Error Doctor"),
-                        subtitle = tr("APKs · Táctil · Crashes", "APKs · Touch · Crashes"),
-                        icon = Icons.Filled.MedicalServices,
-                        accent = CategoryAccents.Performance,
-                        onClick = { onOpenTool(ToolRoute.SYSTEM_DOCTOR) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    ProQuickShortcutCard(
-                        title = tr("Automatización", "Automation"),
-                        subtitle = tr("Reglas Si X → Y", "If-X-Then-Y rules"),
-                        icon = Icons.Filled.AutoAwesome,
-                        accent = CategoryAccents.Automation,
-                        onClick = { onOpenTool(ToolRoute.AUTOMATION_RULES) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ProQuickShortcutCard(
                         title = tr("Ajustes Ocultos", "Hidden Settings"),
                         subtitle = tr("48+ menús OEM", "48+ OEM menus"),
                         icon = Icons.Filled.Shield,
                         accent = CategoryAccents.QuickTweaks,
                         onClick = { onOpenTool(ToolRoute.HIDDEN_SETTINGS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ProQuickShortcutCard(
+                        title = tr("Firewall sin VPN", "No-VPN Firewall"),
+                        subtitle = tr("Reglas por paquete", "Per-app rules"),
+                        icon = Icons.Filled.Shield,
+                        accent = CategoryAccents.Connectivity,
+                        onClick = { onOpenTool(ToolRoute.APP_FIREWALL) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProQuickShortcutCard(
+                        title = tr("Benchmark HW", "HW Benchmark"),
+                        subtitle = tr("UFS MB/s · Mic · Háptico", "UFS MB/s · Mic · Haptic"),
+                        icon = Icons.Filled.Speed,
+                        accent = CategoryAccents.Performance,
+                        onClick = { onOpenTool(ToolRoute.HARDWARE_BENCHMARK) },
                         modifier = Modifier.weight(1f)
                     )
                 }

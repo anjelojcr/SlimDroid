@@ -81,6 +81,8 @@ import dev.anjelojcr.slimdroid.ui.components.StatusPill
 import dev.anjelojcr.slimdroid.ui.components.StatusTone
 import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -98,6 +100,7 @@ fun SystemDoctorScreen(
     var selectedCategory by remember { mutableStateOf<DoctorCategory?>(null) }
     var query by remember { mutableStateOf("") }
     var expandedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var liveWatch by remember { mutableStateOf(false) }
 
     suspend fun scan() {
         scanning = true
@@ -106,6 +109,16 @@ fun SystemDoctorScreen(
     }
 
     LaunchedEffect(Unit) { scan() }
+
+    // Foreground-only Live Watch: polls ONLY while this screen is visible & toggle is ON (0 background services)
+    LaunchedEffect(liveWatch) {
+        if (!liveWatch) return@LaunchedEffect
+        while (isActive && liveWatch) {
+            delay(3500L)
+            val fresh = withContext(Dispatchers.IO) { SystemDoctorManager.runFullDiagnosis(context) }
+            report = fresh
+        }
+    }
 
     val filteredIncidents = remember(report, selectedCategory, query, es) {
         report?.incidents.orEmpty().filter { inc ->
@@ -198,6 +211,21 @@ fun SystemDoctorScreen(
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(
+                                selected = liveWatch,
+                                onClick = { liveWatch = !liveWatch },
+                                label = {
+                                    Text(
+                                        if (liveWatch) tr("Vigilando aquí (0% 2do plano)", "Live Here (0% BG)")
+                                        else tr("Vigilar en vivo (solo aquí)", "Live Watch (here only)"),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             )
                         }
 

@@ -6,18 +6,18 @@
 
 > **Language / Idioma:** [🇪🇸 Español](README.md) | **🇬🇧 English**
 
-Complete **Android System Toolbox** (73+ tools) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts/sensors/loupe, **System Error Doctor (plain-language crash, APK failure, touch freeze & kernel diagnostics)**, **Rule Automation Engine (If-X-Then-Y)**, **1-Tap System Health Score (0–100)**, **System Snapshot & Diff Revert**, **Wakelock & Standby Drain Monitor**, **Local LAN Device Scanner**, **Live 3-Axis Sensors + Compass**, **Apps Backup & Restore**, **Hidden Settings Hub (100% offline)**, **1-Tap Private DNS**, **DevTools Pro Suite**, **SHA-256 Verified OTA**, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
+Complete **Android System Toolbox** (**78+ tools · 100% On-Demand / Zero-Background Edition**) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts/sensors/loupe, **Biometric/PIN App Lock**, **Pinned Favorites & Recents**, **On-Demand Privacy Auditor (Camera/Mic/GPS/Clipboard)**, **Pre-Install APK Security & ABI Scanner**, **Ephemeral LAN PC Web Panel (6-digit PIN, auto-stops on exit)**, **Zero-Background Battery & Thermal History (`batterystats`)**, **Storage MB/s + Mic dB + Haptics Lab**, **System Error Doctor (with foreground-only live watch)**, **Rule Automation Engine (If-X-Then-Y)**, **1-Tap System Health Score (0–100)**, **System Snapshot & Diff Revert**, **Hidden Settings Hub (100% offline)**, **1-Tap Private DNS**, **DevTools Pro Suite**, **SHA-256 Verified OTA**, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
 
 [![Latest Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Download%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![License GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 ## Download & Install
 
-1. Download the signed **`DroidForge-v4.3.1-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`DroidForge-v5.0.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(Keeps the same `applicationId` and V3 keystore as SlimDroid `v2.0.1`+, so in-app OTA updates seamlessly preserve all your settings).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
-## Complete Feature Suite (65+ Tools)
+## Complete Feature Suite (78+ Tools · Zero-Background)
 
 ### Main Tabs (Scrollable Material 3 Floating Dock + Global Search)
 - **Home**: Live telemetry cockpit (free RAM, Battery %/°C, Free Storage, Display Hz/DPI), quick-action toggles (Caffeine, AOD, Game, RAM, SystemUI, Rotation), Animation Scales with **live preview**, direct numeric DPI input, and **Pro Quick Access** cards (No-VPN Firewall, Auto-Start, APK Inspector, Live Logcat).

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BatteryAlert
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.KeyboardHide
+import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MedicalServices
@@ -62,6 +64,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.SaveAlt
@@ -77,6 +80,8 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
@@ -118,6 +123,7 @@ import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.isSpanishUi
 import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
+import dev.anjelojcr.slimdroid.tools.FavoritesManager
 import dev.anjelojcr.slimdroid.tools.RotationLock
 import dev.anjelojcr.slimdroid.tools.RotationManager
 import dev.anjelojcr.slimdroid.ui.components.SectionHeader
@@ -230,6 +236,11 @@ enum class ToolRoute(
         "APK Installer", "Instalador de APK",
         "Silent shell install (.apk/.apks) with flags", "Instalación silenciosa por shell con -r, -d, -g y SDK bypass",
         ToolCategory.APK_TOOLS, Icons.Filled.InstallMobile
+    ),
+    APK_PRE_SCANNER(
+        "Pre-Install APK Scanner", "Escáner Pre-Instalación APK",
+        "Check CPU ABI, signature match, downgrade, trackers & SHA before install", "Revisa ABI, conflicto de firma, downgrade, trackers y SHA antes de instalar",
+        ToolCategory.APK_TOOLS, Icons.Filled.Security
     ),
     APP_DEEP_INSPECTOR(
         "App, Manifest & DEX Inspector", "Inspector APK / Manifest / DEX",
@@ -444,6 +455,21 @@ enum class ToolRoute(
         "165–420 Hz water eject sweep, OLED burn-in & multi-touch test", "Expulsión de agua 165–420 Hz, test OLED/píxeles y Multi-Touch",
         ToolCategory.DEVICE, Icons.Filled.GraphicEq
     ),
+    PRIVACY_AUDITOR(
+        "Privacy Access Auditor", "Auditor de Privacidad",
+        "On-demand Camera, Mic, GPS & Clipboard AppOps history + 1-tap revoke", "Historial AppOps bajo demanda de Cámara, Mic, GPS y Portapapeles + revocar",
+        ToolCategory.DEVICE, Icons.Filled.PrivacyTip
+    ),
+    HARDWARE_BENCHMARK(
+        "Storage, Mic & Haptics Lab", "Benchmark Memoria, Mic y Háptico",
+        "On-demand UFS/eMMC MB/s speed, live mic dB meter & vibration test", "Velocidad real UFS/eMMC (MB/s), medidor de micrófono dB y vibración",
+        ToolCategory.DEVICE, Icons.Filled.Speed
+    ),
+    BATTERY_HISTORY(
+        "Battery & Thermal History", "Historial de Batería y Temperatura",
+        "Zero-background dual chart via batterystats & foreground snapshots", "Gráfica dual sin 2do plano vía batterystats y muestras locales",
+        ToolCategory.DEVICE, Icons.Filled.BatteryChargingFull
+    ),
 
     // 7. Conectividad (6)
     PRIVATE_DNS(
@@ -455,6 +481,11 @@ enum class ToolRoute(
         "Local LAN Device Scanner", "Escáner de red local (LAN)",
         "Find devices on your Wi-Fi with IP, MAC, OUI vendor & ping", "Ve los equipos en tu propio Wi-Fi con IP, MAC, marca OUI y ping",
         ToolCategory.CONNECTIVITY, Icons.Filled.Router
+    ),
+    LOCAL_WEB_PANEL(
+        "Local LAN Web Panel (PC)", "Panel Web Local (Control PC)",
+        "Temporary PIN-protected Wi-Fi dashboard (auto-stops on exit, 0 BG)", "Panel temporal por Wi-Fi con PIN 6 dígitos (se apaga al salir, 0 en 2do plano)",
+        ToolCategory.CONNECTIVITY, Icons.Filled.Laptop
     ),
     APP_FIREWALL(
         "No-VPN Firewall", "Firewall sin VPN",
@@ -514,6 +545,7 @@ fun ToolsHubScreen(
 
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<ToolCategory?>(null) }
+    var favorites by remember { mutableStateOf(FavoritesManager.getFavoriteNames(context)) }
 
     // Live states for the 6 Quick System Tweaks requested by the user (loaded off main thread)
     var disableImeAnim by remember { mutableStateOf(false) }
@@ -717,6 +749,24 @@ fun ToolsHubScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        val isFav = favorites.contains(tool.name)
+                        IconButton(
+                            onClick = {
+                                favorites = FavoritesManager.toggleFavorite(context, tool.name)
+                                Toast.makeText(
+                                    context,
+                                    if (favorites.contains(tool.name)) AppLocaleManager.tr(context, "Fijado en Inicio ⭐", "Pinned to Home ⭐")
+                                    else AppLocaleManager.tr(context, "Quitado de favoritos", "Removed from favorites"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (isFav) Icons.Filled.Star else Icons.Filled.StarOutline,
+                                contentDescription = tr("Favorito", "Favorite"),
+                                tint = if (isFav) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                             )
                         }
                         Icon(
