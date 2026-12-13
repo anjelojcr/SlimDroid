@@ -33,6 +33,7 @@ import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.tools.AppFreezerManager
 import dev.anjelojcr.slimdroid.tools.AutoForceStopManager
+import dev.anjelojcr.slimdroid.tools.AutomationRuleManager
 import dev.anjelojcr.slimdroid.tools.BatteryAlertPrefs
 import dev.anjelojcr.slimdroid.tools.BootAutoStartPrefs
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
@@ -42,6 +43,7 @@ import dev.anjelojcr.slimdroid.tools.PerAppWidthManager
 import dev.anjelojcr.slimdroid.tools.PermissionsManager
 import dev.anjelojcr.slimdroid.tools.ProfileManager
 import dev.anjelojcr.slimdroid.tools.RefreshRateManager
+import dev.anjelojcr.slimdroid.tools.RuleTriggerType
 import dev.anjelojcr.slimdroid.tools.ScheduledMaintenanceManager
 import dev.anjelojcr.slimdroid.tools.ScheduledMaintenancePrefs
 import dev.anjelojcr.slimdroid.tools.SystemMeterPrefs
@@ -93,7 +95,59 @@ class ForegroundAppWatcherService : Service() {
     private var screenInteractive = true
     private var lastPkg: String? = null
     private var lastScreenOffCleanMs: Long = 0L
+    private var lastLowBatFired = false
+    private var lastChargingState = false
     private var worker: Thread? = null
+
+    private val eventReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val lvl = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                    val pct = if (lvl >= 0) (lvl * 100) / scale else -1
+                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+                    if (charging && !lastChargingState) {
+                        lastChargingState = true
+                        thread(isDaemon = true) {
+                            AutomationRuleManager.evaluateAndExecute(this@ForegroundAppWatcherService, RuleTriggerType.CHARGING_CONNECTED)
+                        }
+                    } else if (!charging) {
+                        lastChargingState = false
+                    }
+                    if (!charging && pct in 1..30 && !lastLowBatFired) {
+                        lastLowBatFired = true
+                        thread(isDaemon = true) {
+                            AutomationRuleManager.evaluateAndExecute(this@ForegroundAppWatcherService, RuleTriggerType.BATTERY_LOW, pct.toString())
+                        }
+                    } else if (pct > 35 || charging) {
+                        lastLowBatFired = false
+                    }
+                }
+                Intent.ACTION_HEADSET_PLUG -> {
+                    if (intent.getIntExtra("state", 0) == 1) {
+                        thread(isDaemon = true) {
+                            AutomationRuleManager.evaluateAndExecute(this@ForegroundAppWatcherService, RuleTriggerType.HEADSET_CONNECTED)
+                        }
+                    }
+                }
+                android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                    thread(isDaemon = true) {
+                        AutomationRuleManager.evaluateAndExecute(this@ForegroundAppWatcherService, RuleTriggerType.HEADSET_CONNECTED)
+                    }
+                }
+                android.net.wifi.WifiManager.NETWORK_STATE_CHANGED_ACTION -> {
+                    thread(isDaemon = true) {
+                        val ssid = dev.anjelojcr.slimdroid.tools.WifiAnalyzerManager.readActiveConnection(this@ForegroundAppWatcherService)?.ssid.orEmpty()
+                        if (ssid.isNotBlank() && ssid != "<unknown ssid>") {
+                            AutomationRuleManager.evaluateAndExecute(this@ForegroundAppWatcherService, RuleTriggerType.WIFI_SSID, ssid)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
@@ -142,6 +196,13 @@ class ForegroundAppWatcherService : Service() {
                 addAction(Intent.ACTION_USER_PRESENT)
             }
             registerReceiver(screenReceiver, filter)
+            val evtFilter = IntentFilter().apply {
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(Intent.ACTION_HEADSET_PLUG)
+                addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
+                addAction(android.net.wifi.WifiManager.NETWORK_STATE_CHANGED_ACTION)
+            }
+            runCatching { registerReceiver(eventReceiver, evtFilter) }
             worker = thread(name = "SlimDroidWatcher", isDaemon = true) { watchLoop() }
         }
         return START_STICKY
@@ -219,12 +280,16 @@ class ForegroundAppWatcherService : Service() {
                     PermissionsManager.setPermission(this, previousPkg, perm.name, grant = false)
                 }
         }
+
+        // User-defined If-X-Then-Y Automation Rules on app launch
+        AutomationRuleManager.evaluateAndExecute(this, RuleTriggerType.APP_OPENED, currentPkg)
     }
 
     override fun onDestroy() {
         running = false
         isRunning = false
         runCatching { unregisterReceiver(screenReceiver) }
+        runCatching { unregisterReceiver(eventReceiver) }
         worker?.interrupt()
         worker = null
         super.onDestroy()

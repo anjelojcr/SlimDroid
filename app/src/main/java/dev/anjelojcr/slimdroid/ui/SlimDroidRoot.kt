@@ -85,6 +85,7 @@ import dev.anjelojcr.slimdroid.ui.screens.ApkExtractorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkIconChangerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ApkInstallerScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppAutoStartScreen
+import dev.anjelojcr.slimdroid.ui.screens.AppBackupScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppDeepInspectorScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppFirewallScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppFreezerScreen
@@ -93,6 +94,7 @@ import dev.anjelojcr.slimdroid.ui.screens.AppStandbyBucketsScreen
 import dev.anjelojcr.slimdroid.ui.screens.AppThreadingScreen
 import dev.anjelojcr.slimdroid.ui.screens.AudioDisplayCalibrationScreen
 import dev.anjelojcr.slimdroid.ui.screens.AutoForceStopScreen
+import dev.anjelojcr.slimdroid.ui.screens.AutomationRulesScreen
 import dev.anjelojcr.slimdroid.ui.screens.BatteryHealthScreen
 import dev.anjelojcr.slimdroid.ui.screens.BatteryTweaksScreen
 import dev.anjelojcr.slimdroid.ui.screens.ButtonRemapperScreen
@@ -109,10 +111,12 @@ import dev.anjelojcr.slimdroid.ui.screens.GameModeScreen
 import dev.anjelojcr.slimdroid.ui.screens.GlobalSearchSheet
 import dev.anjelojcr.slimdroid.ui.screens.GraphicsApiOverrideScreen
 import dev.anjelojcr.slimdroid.ui.screens.GraphicsHwuiScreen
+import dev.anjelojcr.slimdroid.ui.screens.HealthScoreScreen
 import dev.anjelojcr.slimdroid.ui.screens.HiddenSettingsScreen
 import dev.anjelojcr.slimdroid.ui.screens.HomeDashboardScreen
 import dev.anjelojcr.slimdroid.ui.screens.HotspotManagerScreen
 import dev.anjelojcr.slimdroid.ui.screens.IntentTesterScreen
+import dev.anjelojcr.slimdroid.ui.screens.LanScannerScreen
 import dev.anjelojcr.slimdroid.ui.screens.LayoutInspectorScreen
 import dev.anjelojcr.slimdroid.ui.screens.LinkCleanerScreen
 import dev.anjelojcr.slimdroid.ui.screens.LiveActivityScreen
@@ -133,13 +137,16 @@ import dev.anjelojcr.slimdroid.ui.screens.RefreshRateScreen
 import dev.anjelojcr.slimdroid.ui.screens.SaveToDeviceScreen
 import dev.anjelojcr.slimdroid.ui.screens.ScreenTextExtractorScreen
 import dev.anjelojcr.slimdroid.ui.screens.ScreenshotActionsScreen
+import dev.anjelojcr.slimdroid.ui.screens.SensorsMonitorScreen
 import dev.anjelojcr.slimdroid.ui.screens.SettingsAndBackupScreen
 import dev.anjelojcr.slimdroid.ui.screens.SettingsDatabaseScreen
 import dev.anjelojcr.slimdroid.ui.screens.ShortcutsScreen
 import dev.anjelojcr.slimdroid.ui.screens.StatusBarIconsScreen
 import dev.anjelojcr.slimdroid.ui.screens.StorageAnalyzerScreen
 import dev.anjelojcr.slimdroid.ui.screens.SystemColorsScreen
+import dev.anjelojcr.slimdroid.ui.screens.SystemSnapshotScreen
 import dev.anjelojcr.slimdroid.ui.screens.TerminalScreen
+import dev.anjelojcr.slimdroid.ui.screens.WakelockMonitorScreen
 import dev.anjelojcr.slimdroid.ui.screens.WhatsAppCleanerScreen
 import dev.anjelojcr.slimdroid.ui.screens.WifiAnalyzerScreen
 import dev.anjelojcr.slimdroid.ui.screens.WifiPasswordsScreen
@@ -369,8 +376,10 @@ fun SlimDroidRoot(
                     ToolRoute.APK_EXTRACTOR -> ApkExtractorScreen()
                     ToolRoute.APK_INSTALLER -> ApkInstallerScreen()
                     ToolRoute.APP_DEEP_INSPECTOR -> AppDeepInspectorScreen(initialPackage = inspectTargetPackage)
+                    ToolRoute.APP_BACKUP -> AppBackupScreen()
 
                     // Shortcuts & Automation
+                    ToolRoute.AUTOMATION_RULES -> AutomationRulesScreen()
                     ToolRoute.HIDDEN_SETTINGS -> HiddenSettingsScreen()
                     ToolRoute.SHORTCUTS -> ShortcutsScreen(
                         onOpenActivityLauncher = { activeTool = ToolRoute.ACTIVITY_LAUNCHER },
@@ -408,8 +417,11 @@ fun SlimDroidRoot(
                     ToolRoute.PROCESS_MONITOR -> ProcessMonitorScreen()
                     ToolRoute.RAM_ANALYZER -> RamAnalyzerScreen()
                     ToolRoute.LOGCAT_VIEWER -> LogcatViewerScreen()
+                    ToolRoute.WAKELOCK_MONITOR -> WakelockMonitorScreen()
 
                     // Device
+                    ToolRoute.HEALTH_SCORE -> HealthScoreScreen()
+                    ToolRoute.SENSORS_MONITOR -> SensorsMonitorScreen()
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()
                     ToolRoute.STORAGE_ANALYZER -> StorageAnalyzerScreen()
                     ToolRoute.AUDIO_DISPLAY_TEST -> AudioDisplayCalibrationScreen()
@@ -417,6 +429,7 @@ fun SlimDroidRoot(
 
                     // Connectivity
                     ToolRoute.PRIVATE_DNS -> PrivateDnsScreen()
+                    ToolRoute.LAN_SCANNER -> LanScannerScreen()
                     ToolRoute.APP_FIREWALL -> AppFirewallScreen()
                     ToolRoute.HOTSPOT -> HotspotManagerScreen()
                     ToolRoute.WIFI_ANALYZER -> WifiAnalyzerScreen()
@@ -424,6 +437,7 @@ fun SlimDroidRoot(
                     ToolRoute.NFC_TOOLS -> NfcToolsScreen()
 
                     // Developer & Settings
+                    ToolRoute.SYSTEM_SNAPSHOT -> SystemSnapshotScreen()
                     ToolRoute.DEVELOPER -> DeveloperScreen(
                         onOpenLogcat = { activeTool = ToolRoute.LOGCAT_VIEWER },
                         onOpenLayoutInspector = { activeTool = ToolRoute.LAYOUT_INSPECTOR },
@@ -645,6 +659,7 @@ private fun BatteryHubTab() {
     val tabs = listOf(
         tr("Salud y alertas", "Health & Alerts"),
         tr("Doze y energía", "Doze & Power"),
+        tr("Wakelocks", "Wakelocks"),
         tr("Lista blanca", "Whitelist"),
         tr("Alarmas", "Alarms")
     )
@@ -668,7 +683,8 @@ private fun BatteryHubTab() {
             when (sub) {
                 0 -> BatteryHealthScreen()
                 1 -> BatteryTweaksScreen()
-                2 -> DozeWhitelistScreen()
+                2 -> WakelockMonitorScreen()
+                3 -> DozeWhitelistScreen()
                 else -> AlarmRevealerScreen()
             }
         }
@@ -681,6 +697,7 @@ private fun PowerAutomationHubTab(backendStatus: BackendStatus) {
     val tabs = listOf(
         tr("Terminal Shell", "Shell Terminal"),
         tr("Perfiles", "Profiles"),
+        tr("Reglas", "Rules"),
         tr("Notificaciones", "Notify Hub")
     )
     Column(modifier = Modifier.fillMaxSize()) {
@@ -703,6 +720,7 @@ private fun PowerAutomationHubTab(backendStatus: BackendStatus) {
             when (sub) {
                 0 -> TerminalScreen(initialBackendStatus = backendStatus)
                 1 -> ProfilesScreen()
+                2 -> AutomationRulesScreen()
                 else -> NotifyHubScreen()
             }
         }

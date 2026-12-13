@@ -32,12 +32,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -109,6 +111,13 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private object HomeStateCache {
+    @Volatile var windowScale = 1f
+    @Volatile var transitionScale = 1f
+    @Volatile var animatorScale = 1f
+    @Volatile var aodEnabled = false
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeDashboardScreen(
@@ -120,9 +129,9 @@ fun HomeDashboardScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var windowScale by remember { mutableFloatStateOf(1f) }
-    var transitionScale by remember { mutableFloatStateOf(1f) }
-    var animatorScale by remember { mutableFloatStateOf(1f) }
+    var windowScale by remember { mutableFloatStateOf(HomeStateCache.windowScale) }
+    var transitionScale by remember { mutableFloatStateOf(HomeStateCache.transitionScale) }
+    var animatorScale by remember { mutableFloatStateOf(HomeStateCache.animatorScale) }
     var animPresets by remember { mutableStateOf(SystemSettingsManager.getAnimationPresets(context)) }
     var showSaveAnimDialog by remember { mutableStateOf(false) }
     var previewToggled by remember { mutableStateOf(false) }
@@ -132,7 +141,7 @@ fun HomeDashboardScreen(
     var widthPresets by remember { mutableStateOf(SystemSettingsManager.getWidthPresets(context)) }
     var showSaveWidthDialog by remember { mutableStateOf(false) }
 
-    var aodEnabled by remember { mutableStateOf(false) }
+    var aodEnabled by remember { mutableStateOf(HomeStateCache.aodEnabled) }
     var caffeineActive by remember { mutableStateOf(CaffeineManager.isActive()) }
     var gameModeActive by remember { mutableStateOf(GameModeController.isActive(context)) }
 
@@ -150,6 +159,10 @@ fun HomeDashboardScreen(
             val m = SystemMetricsReader.read(context)
             val b = BatteryHealthManager.readFastLocal(context)
             val st = StorageAnalyzerManager.quickSummary()
+            HomeStateCache.windowScale = w
+            HomeStateCache.transitionScale = t
+            HomeStateCache.animatorScale = a
+            HomeStateCache.aodEnabled = aod
             windowScale = w
             transitionScale = t
             animatorScale = a
@@ -744,6 +757,24 @@ fun HomeDashboardScreen(
                         icon = Icons.Filled.BugReport,
                         accent = CategoryAccents.Performance,
                         onClick = { onOpenTool(ToolRoute.LOGCAT_VIEWER) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ProQuickShortcutCard(
+                        title = tr("Salud Total", "Health Score"),
+                        subtitle = tr("Auditoría 0–100", "0–100 system audit"),
+                        icon = Icons.Filled.HealthAndSafety,
+                        accent = CategoryAccents.Device,
+                        onClick = { onOpenTool(ToolRoute.HEALTH_SCORE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProQuickShortcutCard(
+                        title = tr("Automatización", "Automation"),
+                        subtitle = tr("Reglas Si X → Y", "If-X-Then-Y rules"),
+                        icon = Icons.Filled.AutoAwesome,
+                        accent = CategoryAccents.Automation,
+                        onClick = { onOpenTool(ToolRoute.AUTOMATION_RULES) },
                         modifier = Modifier.weight(1f)
                     )
                 }

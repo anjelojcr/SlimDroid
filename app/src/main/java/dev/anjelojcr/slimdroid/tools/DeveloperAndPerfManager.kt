@@ -307,6 +307,22 @@ object DeveloperOptionsManager {
         return CommandExecutor.execute(cmd).isSuccess
     }
 
+    fun compileAppsBatch(packages: List<String>, filter: CompileFilter, force: Boolean): Boolean {
+        if (packages.isEmpty()) return false
+        val cmds = packages.map { pkg ->
+            if (filter == CompileFilter.RESET) {
+                arrayOf("cmd", "package", "compile", "--reset", pkg)
+            } else {
+                buildList {
+                    add("cmd"); add("package"); add("compile"); add("-m"); add(filter.value)
+                    if (force) add("-f")
+                    add(pkg)
+                }.toTypedArray()
+            }
+        }
+        return CommandExecutor.executeBatch(cmds).isSuccess
+    }
+
     fun compileAllApps(filter: CompileFilter, force: Boolean): Boolean {
         val cmd = if (filter == CompileFilter.RESET) {
             arrayOf("cmd", "package", "compile", "--reset", "-a")

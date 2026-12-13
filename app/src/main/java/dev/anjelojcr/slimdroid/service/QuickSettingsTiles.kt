@@ -153,6 +153,17 @@ class ProfileTileService : TileService() {
 }
 
 class TerminalTileService : TileService() {
+    override fun onStartListening() {
+        qsTile?.apply {
+            state = Tile.STATE_INACTIVE
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val lbl = QsTileConfigStore.getString(this@TerminalTileService, "terminal_tile_label", "")
+                if (lbl.isNotBlank()) subtitle = lbl
+            }
+            updateTile()
+        }
+    }
+
     override fun onClick() {
         thread {
             val cmd = QsTileConfigStore.getString(this, QsTileConfigStore.KEY_TERMINAL_CMD, "am kill-all")

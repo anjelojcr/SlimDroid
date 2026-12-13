@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
@@ -527,14 +528,36 @@ fun TerminalScreen(initialBackendStatus: BackendStatus? = null) {
                         Text(preset.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(preset.command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(onClick = { commandInput = preset.command; exec(preset.command) }) {
+                    IconButton(onClick = { commandInput = preset.command; exec(preset.command) }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = tr("Ejecutar", "Run"), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(onClick = {
+                        QsTileConfigStore.setString(context, QsTileConfigStore.KEY_TERMINAL_CMD, preset.command)
+                        QsTileConfigStore.setString(context, "terminal_tile_label", preset.name)
+                        Toast.makeText(
+                            context,
+                            AppLocaleManager.tr(context, "Asignado al mosaico QS Terminal: ${preset.name}", "Assigned to Terminal QS Tile: ${preset.name}"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.DashboardCustomize, contentDescription = tr("Mosaico QS", "QS Tile"), modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = {
+                        val ok = HomeShortcutPinManager.pinShellPresetShortcut(context, preset.id, preset.name, preset.command)
+                        Toast.makeText(
+                            context,
+                            if (ok) AppLocaleManager.tr(context, "Script anclado al escritorio", "Script pinned to Home Screen")
+                            else AppLocaleManager.tr(context, "Launcher no compatible", "Launcher unsupported"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.PushPin, contentDescription = tr("Anclar al escritorio", "Pin to Home"), modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = {
                         presets = presets.filterNot { it.id == preset.id }
                         TerminalPresetManager.saveAll(context, presets)
-                    }) {
-                        Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Delete"))
+                    }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.Delete, contentDescription = tr("Eliminar", "Delete"), modifier = Modifier.size(18.dp))
                     }
                 }
             }

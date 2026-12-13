@@ -30,7 +30,7 @@ data class InstalledAppSummary(
 }
 
 object ApkExtractorManager {
-    private const val CACHE_TTL_MS = 60_000L
+    private const val CACHE_TTL_MS = 300_000L
 
     @Volatile
     private var cachedApps: List<InstalledAppSummary>? = null

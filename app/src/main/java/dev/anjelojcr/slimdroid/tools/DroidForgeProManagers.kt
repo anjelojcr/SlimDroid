@@ -308,11 +308,26 @@ object AppFirewallManager {
     }
 
     fun unblockAll(context: Context, entries: List<FirewallAppEntry>): Int {
-        var count = 0
-        for (e in entries.filter { it.isBlocked }) {
-            if (setBlocked(context, e, false)) count++
+        val blocked = entries.filter { it.isBlocked }
+        if (blocked.isEmpty() || !CommandExecutor.hasPrivilegedAccess(probeRoot = false)) return 0
+        val rootNet = hasRootNetControl()
+        val cmds = buildList {
+            for (e in blocked) {
+                val uidStr = e.uid.toString()
+                add(arrayOf("cmd", "netpolicy", "remove", "restrict-background-blacklist", uidStr))
+                add(arrayOf("cmd", "appops", "set", e.packageName, "RUN_IN_BACKGROUND", "allow"))
+                if (rootNet) {
+                    add(arrayOf("iptables", "-D", "OUTPUT", "-m", "owner", "--uid-owner", uidStr, "-j", "REJECT"))
+                    add(arrayOf("ip6tables", "-D", "OUTPUT", "-m", "owner", "--uid-owner", uidStr, "-j", "REJECT"))
+                }
+            }
         }
-        return count
+        CommandExecutor.executeBatch(cmds)
+        if (rootNet) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putStringSet(KEY_IPTABLES_UIDS, emptySet()).apply()
+        }
+        return blocked.size
     }
 }
 
@@ -383,11 +398,19 @@ object AppBootAutoStartManager {
     }
 
     fun allowAll(context: Context, entries: List<AutoStartAppEntry>): Int {
-        var count = 0
-        for (e in entries.filter { it.bootBlocked }) {
-            if (setBootBlocked(context, e.packageName, false)) count++
+        val blocked = entries.filter { it.bootBlocked }
+        if (blocked.isEmpty() || !CommandExecutor.hasPrivilegedAccess(probeRoot = false)) return 0
+        val cmds = buildList {
+            for (e in blocked) {
+                add(arrayOf("cmd", "appops", "set", e.packageName, "BOOT_COMPLETED", "allow"))
+                add(arrayOf("cmd", "appops", "set", e.packageName, "RUN_ANY_IN_BACKGROUND", "allow"))
+                add(arrayOf("cmd", "appops", "set", e.packageName, "RUN_IN_BACKGROUND", "allow"))
+            }
         }
-        return count
+        CommandExecutor.executeBatch(cmds)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putStringSet(KEY_BLOCKED, emptySet()).apply()
+        return blocked.size
     }
 }
 

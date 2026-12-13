@@ -1308,6 +1308,8 @@ object HomeShortcutPinManager {
     const val EXTRA_HIDDEN_ID = "dev.anjelojcr.slimdroid.EXTRA_HIDDEN_ID"
     const val EXTRA_HIDDEN_PKG = "dev.anjelojcr.slimdroid.EXTRA_HIDDEN_PKG"
     const val EXTRA_HIDDEN_CLS = "dev.anjelojcr.slimdroid.EXTRA_HIDDEN_CLS"
+    const val EXTRA_SHELL_CMD = "dev.anjelojcr.slimdroid.EXTRA_SHELL_CMD"
+    const val EXTRA_SHELL_LABEL = "dev.anjelojcr.slimdroid.EXTRA_SHELL_LABEL"
 
     fun isPinSupported(context: Context): Boolean =
         runCatching { ShortcutManagerCompat.isRequestPinShortcutSupported(context) }.getOrDefault(false)
@@ -1354,6 +1356,23 @@ object HomeShortcutPinManager {
         }
         val safeId = "df_act_${cls.hashCode()}"
         val info = ShortcutInfoCompat.Builder(context, safeId)
+            .setShortLabel(label.take(24))
+            .setLongLabel(label.take(40))
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+            .setIntent(launchIntent)
+            .build()
+        return runCatching { ShortcutManagerCompat.requestPinShortcut(context, info, null) }.getOrDefault(false)
+    }
+
+    fun pinShellPresetShortcut(context: Context, id: String, label: String, command: String): Boolean {
+        if (!isPinSupported(context) || command.isBlank()) return false
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra(EXTRA_SHELL_CMD, command)
+            putExtra(EXTRA_SHELL_LABEL, label)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val info = ShortcutInfoCompat.Builder(context, "df_sh_${id.hashCode()}")
             .setShortLabel(label.take(24))
             .setLongLabel(label.take(40))
             .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))

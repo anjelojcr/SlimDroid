@@ -127,6 +127,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            return
+        }
+        val shellCmd = intent.getStringExtra(HomeShortcutPinManager.EXTRA_SHELL_CMD)
+        if (!shellCmd.isNullOrBlank()) {
+            val label = intent.getStringExtra(HomeShortcutPinManager.EXTRA_SHELL_LABEL).orEmpty().ifBlank { "Shell" }
+            thread(name = "ShellShortcutRun", isDaemon = true) {
+                val res = CommandExecutor.execute(arrayOf("sh", "-c", shellCmd))
+                val msg = if (res.isSuccess) {
+                    AppLocaleManager.tr(this@MainActivity, "✓ $label ejecutado", "✓ $label completed")
+                } else {
+                    AppLocaleManager.tr(this@MainActivity, "✗ $label falló (Shizuku/Root)", "✗ $label failed (Shizuku/Root)")
+                }
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

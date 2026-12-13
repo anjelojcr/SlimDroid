@@ -26,9 +26,12 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.AppShortcut
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Image
@@ -58,12 +62,14 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.ScreenLockRotation
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsSuggest
 import androidx.compose.material.icons.filled.Shield
@@ -229,8 +235,18 @@ enum class ToolRoute(
         "Decoded AXML Manifest, DEX classes, Packer detector, X.509 & .so", "Manifest XML real, clases DEX, detector Packer, X.509 y .so",
         ToolCategory.APK_TOOLS, Icons.Filled.Apps
     ),
+    APP_BACKUP(
+        "Apps Backup & Restore", "Respaldo y restauración de apps",
+        "Export user APKs + permissions JSON & restore in 1 tap", "Exporta APKs + permisos en JSON y restaura en 1 toque",
+        ToolCategory.APK_TOOLS, Icons.Filled.Backup
+    ),
 
-    // 3. Accesos directos y automatización (10)
+    // 3. Accesos directos y automatización (11)
+    AUTOMATION_RULES(
+        "Rule Automation (If-X-Then-Y)", "Automatización (Si X → Haz Y)",
+        "Auto-trigger Hz, DNS, volume or shell on app/battery/Wi-Fi/BT", "Dispara Hz, DNS, volumen o shell por app, batería, Wi-Fi o BT",
+        ToolCategory.SHORTCUTS_AUTO, Icons.Filled.AutoAwesome
+    ),
     HIDDEN_SETTINGS(
         "Hidden Settings Hub", "Ajustes Ocultos (Hidden Settings)",
         "48+ secret AOSP/MIUI/Samsung/OnePlus menus & Settings browser", "48+ menús secretos AOSP/MIUI/Samsung/OnePlus y crawler de Settings",
@@ -390,8 +406,23 @@ enum class ToolRoute(
         "Real-time Android system logs with priority filters", "Logs del sistema Android en tiempo real con filtros E/W/I/D",
         ToolCategory.DISPLAY_PERF, Icons.Filled.BugReport
     ),
+    WAKELOCK_MONITOR(
+        "Wakelocks & Standby Drain", "Wakelocks y drenaje en reposo",
+        "See which apps or kernel locks keep your device awake", "Ve qué apps o procesos del kernel impiden dormir al teléfono",
+        ToolCategory.DISPLAY_PERF, Icons.Filled.BatteryAlert
+    ),
 
-    // 6. Dispositivo (2)
+    // 6. Dispositivo (5)
+    HEALTH_SCORE(
+        "1-Tap System Health Score", "Salud Total (Score 0–100)",
+        "Audit RAM, thermals, storage, DNS, CA certs & fix in 1 tap", "Audita RAM, temperatura, DNS, certificados CA y optimiza en 1 toque",
+        ToolCategory.DEVICE, Icons.Filled.HealthAndSafety
+    ),
+    SENSORS_MONITOR(
+        "Live Sensors & Compass", "Sensores en vivo y Brújula",
+        "3-axis Java Canvas waveform, compass, level & sensor list", "Gráfica 3 ejes Canvas, brújula, nivel e inventario de sensores",
+        ToolCategory.DEVICE, Icons.Filled.Sensors
+    ),
     DEVICE_CHECK(
         "Device Check", "Revisión del dispositivo",
         "Hardware specs, security status & interactive tests", "Diagnóstico hardware, seguridad y pruebas interactivas",
@@ -413,6 +444,11 @@ enum class ToolRoute(
         "1-Tap Private DNS (DoT)", "DNS Privado (1-Tap DoT)",
         "AdGuard AdBlock, Cloudflare, Quad9, Mullvad & custom NextDNS", "AdGuard AdBlock, Cloudflare, Quad9, Mullvad o NextDNS en 1 toque",
         ToolCategory.CONNECTIVITY, Icons.Filled.Dns
+    ),
+    LAN_SCANNER(
+        "Local LAN Device Scanner", "Escáner de red local (LAN)",
+        "Find devices on your Wi-Fi with IP, MAC, OUI vendor & ping", "Ve los equipos en tu propio Wi-Fi con IP, MAC, marca OUI y ping",
+        ToolCategory.CONNECTIVITY, Icons.Filled.Router
     ),
     APP_FIREWALL(
         "No-VPN Firewall", "Firewall sin VPN",
@@ -441,6 +477,11 @@ enum class ToolRoute(
     ),
 
     // 8. Ajustes avanzados y respaldo
+    SYSTEM_SNAPSHOT(
+        "System Snapshot (Before/After)", "Snapshot Antes/Después + Revertir",
+        "Capture settings/packages diff & revert tweaks in 1 tap", "Guarda foto de ajustes/apps, mira el diff y revierte en 1 toque",
+        ToolCategory.QUICK_TWEAKS, Icons.Filled.CameraAlt
+    ),
     DEVELOPER(
         "All Developer Options", "Opciones de desarrollador",
         "15+ instant system & debugging toggles", "Más de 15 interruptores rápidos de depuración y sistema",

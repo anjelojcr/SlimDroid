@@ -14,6 +14,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
 
 data class ReleaseInfo(
     val tagName: String,
@@ -24,7 +26,8 @@ data class ReleaseInfo(
     val publishedAt: String,
     val apkName: String?,
     val apkDownloadUrl: String?,
-    val apkSizeBytes: Long
+    val apkSizeBytes: Long,
+    val sha256SumsUrl: String? = null
 )
 
 sealed class UpdateCheckResult {
@@ -92,6 +95,7 @@ object AppUpdater {
             var chosenName: String? = null
             var chosenUrl: String? = null
             var chosenSize = 0L
+            var checksumsUrl: String? = null
 
             if (assets != null) {
                 val apkCandidates = mutableListOf<Triple<String, String, Long>>()
@@ -102,6 +106,8 @@ object AppUpdater {
                     val size = asset.optLong("size", 0L)
                     if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
                         apkCandidates.add(Triple(name, url, size))
+                    } else if ((name.equals("SHA256SUMS.txt", ignoreCase = true) || name.endsWith(".sha256", ignoreCase = true)) && url.isNotBlank()) {
+                        checksumsUrl = url
                     }
                 }
                 val best = apkCandidates.firstOrNull { (name, _, _) ->
@@ -124,7 +130,8 @@ object AppUpdater {
                 publishedAt = publishedAt,
                 apkName = chosenName,
                 apkDownloadUrl = chosenUrl,
-                apkSizeBytes = chosenSize
+                apkSizeBytes = chosenSize,
+                sha256SumsUrl = checksumsUrl
             )
         }.getOrNull()
     }
@@ -197,7 +204,11 @@ object AppUpdater {
                 }
             }
 
-            if (!isValidApkZipHeader(tempFile)) {
+            val expectedSha = release.sha256SumsUrl?.let { sumsUrl ->
+                fetchExpectedSha256(sumsUrl, release.apkName ?: safeName)
+            }
+            if (!verifyApkIntegrity(tempFile, expectedSha)) {
+                Log.e(TAG, "APK integrity/SHA-256 verification failed for $safeName")
                 tempFile.delete()
                 return null
             }
@@ -210,6 +221,62 @@ object AppUpdater {
         } catch (e: Exception) {
             Log.e(TAG, "APK download error", e)
             tempFile.delete()
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    internal fun parseSha256Sums(content: String, targetFileName: String): String? {
+        val hexRe = Regex("^[0-9a-fA-F]{64}$")
+        for (rawLine in content.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            val parts = line.split(Regex("\\s+"), limit = 2)
+            if (parts.size == 2 && hexRe.matches(parts[0])) {
+                val fname = parts[1].trim().removePrefix("*")
+                if (fname.equals(targetFileName, ignoreCase = true)) {
+                    return parts[0].lowercase(Locale.ROOT)
+                }
+            }
+        }
+        return null
+    }
+
+    internal fun computeFileSha256(file: File): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    internal fun verifyApkIntegrity(file: File, expectedSha256: String?): Boolean {
+        if (!isValidApkZipHeader(file)) return false
+        if (expectedSha256.isNullOrBlank()) return true
+        val actual = computeFileSha256(file) ?: return false
+        return actual.equals(expectedSha256.trim(), ignoreCase = true)
+    }
+
+    private fun fetchExpectedSha256(sumsUrl: String, apkName: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(sumsUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "SlimDroid/${BuildConfig.VERSION_NAME}")
+            }
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            parseSha256Sums(body, apkName)
+        } catch (_: Exception) {
             null
         } finally {
             conn?.disconnect()

@@ -6,14 +6,14 @@
 
 > **Language / Idioma:** [🇪🇸 Español](README.md) | **🇬🇧 English**
 
-Complete **Android System Toolbox** (65+ tools) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts/loupe, **Hidden Settings Hub (48+ multi-OEM secret menus + `com.android.settings` crawler, 100% offline)**, **1-Tap Private DNS (AdGuard/Cloudflare/Quad9/Mullvad)**, **DevTools Pro Suite**, **Intent & Deep Link Tester**, **Speaker Water-Eject (165–420 Hz) + OLED & Multi-Touch Tester**, **Global Search**, Home Screen tool shortcuts, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
+Complete **Android System Toolbox** (72+ tools) redesigned with **Material 3 Expressive (Google Stitch)**, native hardware-accelerated Java `Canvas` gauges/charts/sensors/loupe, **Rule Automation Engine (If-X-Then-Y)**, **1-Tap System Health Score (0–100)**, **System Snapshot & Diff Revert**, **Wakelock & Standby Drain Monitor**, **Local LAN Device Scanner**, **Live 3-Axis Sensors + Compass**, **Apps Backup & Restore**, **Hidden Settings Hub (100% offline)**, **1-Tap Private DNS**, **DevTools Pro Suite**, **SHA-256 Verified OTA**, and a unified **Shizuku (ADB / Root)**, **Direct Root (`su`)**, and **PC ADB** engine.
 
 [![Latest Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Download%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![License GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 ## Download & Install
 
-1. Download the signed **`DroidForge-v4.2.1-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`DroidForge-v4.3.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(Keeps the same `applicationId` and V3 keystore as SlimDroid `v2.0.1`+, so in-app OTA updates seamlessly preserve all your settings).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 
