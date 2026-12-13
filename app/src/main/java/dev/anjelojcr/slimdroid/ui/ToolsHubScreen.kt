@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.KeyboardHide
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Nfc
@@ -412,7 +413,12 @@ enum class ToolRoute(
         ToolCategory.DISPLAY_PERF, Icons.Filled.BatteryAlert
     ),
 
-    // 6. Dispositivo (5)
+    // 6. Dispositivo (6)
+    SYSTEM_DOCTOR(
+        "System Error Doctor", "Doctor de Errores y Fallos",
+        "Why apps/APKs crash, touch freezes, overlays & kernel faults", "Explica por qué falla un APK, app, táctil o error del sistema",
+        ToolCategory.DEVICE, Icons.Filled.MedicalServices
+    ),
     HEALTH_SCORE(
         "1-Tap System Health Score", "Salud Total (Score 0–100)",
         "Audit RAM, thermals, storage, DNS, CA certs & fix in 1 tap", "Audita RAM, temperatura, DNS, certificados CA y optimiza en 1 toque",

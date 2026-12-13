@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -770,11 +771,29 @@ fun HomeDashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ProQuickShortcutCard(
+                        title = tr("Doctor Errores", "Error Doctor"),
+                        subtitle = tr("APKs · Táctil · Crashes", "APKs · Touch · Crashes"),
+                        icon = Icons.Filled.MedicalServices,
+                        accent = CategoryAccents.Performance,
+                        onClick = { onOpenTool(ToolRoute.SYSTEM_DOCTOR) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    ProQuickShortcutCard(
                         title = tr("Automatización", "Automation"),
                         subtitle = tr("Reglas Si X → Y", "If-X-Then-Y rules"),
                         icon = Icons.Filled.AutoAwesome,
                         accent = CategoryAccents.Automation,
                         onClick = { onOpenTool(ToolRoute.AUTOMATION_RULES) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProQuickShortcutCard(
+                        title = tr("Ajustes Ocultos", "Hidden Settings"),
+                        subtitle = tr("48+ menús OEM", "48+ OEM menus"),
+                        icon = Icons.Filled.Shield,
+                        accent = CategoryAccents.QuickTweaks,
+                        onClick = { onOpenTool(ToolRoute.HIDDEN_SETTINGS) },
                         modifier = Modifier.weight(1f)
                     )
                 }

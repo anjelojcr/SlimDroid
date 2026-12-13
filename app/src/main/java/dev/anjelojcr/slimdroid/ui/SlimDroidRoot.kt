@@ -144,6 +144,7 @@ import dev.anjelojcr.slimdroid.ui.screens.ShortcutsScreen
 import dev.anjelojcr.slimdroid.ui.screens.StatusBarIconsScreen
 import dev.anjelojcr.slimdroid.ui.screens.StorageAnalyzerScreen
 import dev.anjelojcr.slimdroid.ui.screens.SystemColorsScreen
+import dev.anjelojcr.slimdroid.ui.screens.SystemDoctorScreen
 import dev.anjelojcr.slimdroid.ui.screens.SystemSnapshotScreen
 import dev.anjelojcr.slimdroid.ui.screens.TerminalScreen
 import dev.anjelojcr.slimdroid.ui.screens.WakelockMonitorScreen
@@ -420,6 +421,9 @@ fun SlimDroidRoot(
                     ToolRoute.WAKELOCK_MONITOR -> WakelockMonitorScreen()
 
                     // Device
+                    ToolRoute.SYSTEM_DOCTOR -> SystemDoctorScreen(
+                        onOpenTouchTester = { activeTool = ToolRoute.AUDIO_DISPLAY_TEST }
+                    )
                     ToolRoute.HEALTH_SCORE -> HealthScoreScreen()
                     ToolRoute.SENSORS_MONITOR -> SensorsMonitorScreen()
                     ToolRoute.DEVICE_CHECK -> DeviceCheckScreen()

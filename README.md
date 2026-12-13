@@ -6,14 +6,14 @@
 
 > **Idioma / Language:** **🇪🇸 Español** | [🇬🇧 English](README.en.md)
 
-Completa **Caja de Herramientas del Sistema Android** (72+ utilidades) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Motor de Automatización (Si X → Haz Y)**, **Salud Total 0–100**, **Snapshot Antes/Después + Revertir**, **Monitor de Wakelocks**, **Escáner LAN**, **Sensores 3 ejes en vivo**, **Respaldo/Restauración de Apps**, **Hub de Ajustes Ocultos (100% offline)**, **DNS Privado 1-Tap**, **Suite DevTools Pro**, **OTA con verificación SHA-256** y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
+Completa **Caja de Herramientas del Sistema Android** (73+ utilidades) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Doctor de Errores y Fallos (diagnóstico forense de APKs, crashes, táctil y kernel en español claro)**, **Motor de Automatización (Si X → Haz Y)**, **Salud Total 0–100**, **Snapshot Antes/Después + Revertir**, **Monitor de Wakelocks**, **Escáner LAN**, **Sensores 3 ejes en vivo**, **Respaldo/Restauración de Apps**, **Hub de Ajustes Ocultos (100% offline)**, **DNS Privado 1-Tap**, **Suite DevTools Pro**, **OTA con verificación SHA-256** y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
 
 [![Último Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Descargar%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-blue.svg)](LICENSE)
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`DroidForge-v4.3.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`DroidForge-v4.3.1-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Conserva el mismo `applicationId` y firma V3 que SlimDroid `v2.0.1`+, así que actualiza directo desde el botón OTA sin perder tus perfiles).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
