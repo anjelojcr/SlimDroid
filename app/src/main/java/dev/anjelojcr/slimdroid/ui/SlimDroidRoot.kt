@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
@@ -432,14 +431,6 @@ fun SlimDroidRoot(
                     }
                 },
                 actions = {
-                    if (tool == null && currentTab == MainTab.HOME) {
-                        IconButton(onClick = { navigateToTool(ToolRoute.HOME_CUSTOMIZER) }) {
-                            Icon(
-                                imageVector = Icons.Filled.Palette,
-                                contentDescription = tr("Personalizar Inicio", "Customize Home")
-                            )
-                        }
-                    }
                     IconButton(onClick = { showGlobalSearch = true }) {
                         Icon(
                             imageVector = Icons.Filled.Search,

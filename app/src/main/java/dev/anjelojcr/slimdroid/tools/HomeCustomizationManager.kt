@@ -1,7 +1,6 @@
 package dev.anjelojcr.slimdroid.tools
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -50,7 +49,6 @@ enum class HomeSection(
     val labelEn: String
 ) {
     TELEMETRY("Estado y telemetría", "System Status & Telemetry"),
-    PINNED_APPS("Mis Apps en Inicio", "Pinned Apps Launcher"),
     QUICK_CONTROLS("Controles rápidos", "Quick Controls"),
     ZERO_BG_FAVS("Cero 2do plano y Favoritos", "Zero-BG & Favorites"),
     ANIMATION_SCALES("Escalas de animación", "Animation Scales"),
@@ -69,7 +67,6 @@ data class HomeCustomizationConfig(
     val customHeaderTitle: String = "",
     val sectionOrder: List<HomeSection> = HomeSection.entries,
     val hiddenSections: Set<HomeSection> = emptySet(),
-    val pinnedAppPackages: List<String> = emptyList(),
     val proToolRouteNames: List<String> = HomeCustomizationManager.defaultProRoutes
 )
 
@@ -78,7 +75,6 @@ object HomeCustomizationManager {
     private const val KEY_CONFIG_JSON = "config_json"
     private const val BG_FILE_NAME = "custom_home_bg.jpg"
     private const val MAX_BG_EDGE_PX = 1600
-    const val MAX_PINNED_APPS = 16
     const val MAX_PRO_ROUTES = 10
 
     val defaultProRoutes: List<String> = listOf(
@@ -124,20 +120,6 @@ object HomeCustomizationManager {
         return list
     }
 
-    internal fun togglePinnedApp(
-        current: List<String>,
-        pkg: String,
-        maxApps: Int = MAX_PINNED_APPS
-    ): List<String> {
-        val clean = current.map { it.trim() }.filter { it.isNotEmpty() }.distinct().toMutableList()
-        if (pkg in clean) {
-            clean.remove(pkg)
-        } else if (pkg.isNotBlank() && clean.size < maxApps) {
-            clean.add(pkg)
-        }
-        return clean
-    }
-
     internal fun serializeConfig(cfg: HomeCustomizationConfig): String {
         return JSONObject().apply {
             put("palette", cfg.palette.name)
@@ -148,7 +130,6 @@ object HomeCustomizationManager {
             put("customHeaderTitle", cfg.customHeaderTitle.take(40))
             put("sectionOrder", JSONArray(normalizeSectionOrder(cfg.sectionOrder).map { it.name }))
             put("hiddenSections", JSONArray(cfg.hiddenSections.map { it.name }))
-            put("pinnedAppPackages", JSONArray(cfg.pinnedAppPackages.distinct().take(MAX_PINNED_APPS)))
             put("proToolRouteNames", JSONArray(cfg.proToolRouteNames.distinct().take(MAX_PRO_ROUTES)))
         }.toString()
     }
@@ -184,15 +165,6 @@ object HomeCustomizationManager {
                     }
                 }
             }
-            val pinnedRaw = buildList {
-                val arr = o.optJSONArray("pinnedAppPackages")
-                if (arr != null) {
-                    for (i in 0 until arr.length()) {
-                        val pkg = arr.optString(i).trim()
-                        if (pkg.isNotEmpty() && pkg !in this) add(pkg)
-                    }
-                }
-            }.take(MAX_PINNED_APPS)
             val proRaw = buildList {
                 val arr = o.optJSONArray("proToolRouteNames")
                 if (arr != null) {
@@ -212,7 +184,6 @@ object HomeCustomizationManager {
                 customHeaderTitle = title,
                 sectionOrder = normalizeSectionOrder(orderRaw),
                 hiddenSections = hiddenRaw,
-                pinnedAppPackages = pinnedRaw,
                 proToolRouteNames = proRaw
             )
         }.getOrDefault(HomeCustomizationConfig())
@@ -310,41 +281,5 @@ object HomeCustomizationManager {
         if (current.bgPreset == HomeBgPreset.CUSTOM_IMAGE) {
             saveConfig(context, current.copy(bgPreset = HomeBgPreset.NONE))
         }
-    }
-
-    fun listLaunchableApps(context: Context): List<InstalledAppSummary> {
-        val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolved = runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList())
-        val seen = mutableSetOf<String>()
-        val out = mutableListOf<InstalledAppSummary>()
-        for (ri in resolved) {
-            val ai = ri.activityInfo?.applicationInfo ?: continue
-            val pkg = ai.packageName ?: continue
-            if (!seen.add(pkg)) continue
-            val label = runCatching { ri.loadLabel(pm).toString() }.getOrDefault(pkg).ifBlank { pkg }
-            val isSys = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
-            out.add(
-                InstalledAppSummary(
-                    packageName = pkg,
-                    label = label,
-                    versionName = "",
-                    isSystemApp = isSys,
-                    apkFiles = emptyList(),
-                    totalBytes = 0L
-                )
-            )
-        }
-        return out.sortedBy { it.label.lowercase() }
-    }
-
-    fun launchApp(context: Context, packageName: String): Boolean {
-        return runCatching {
-            val intent = context.packageManager.getLaunchIntentForPackage(packageName)
-                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                ?: return@runCatching false
-            context.startActivity(intent)
-            true
-        }.getOrDefault(false)
     }
 }

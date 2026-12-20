@@ -29,10 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -82,10 +79,8 @@ import dev.anjelojcr.slimdroid.tools.HomeBgPreset
 import dev.anjelojcr.slimdroid.tools.HomeCustomizationConfig
 import dev.anjelojcr.slimdroid.tools.HomeCustomizationManager
 import dev.anjelojcr.slimdroid.tools.HomeSection
-import dev.anjelojcr.slimdroid.tools.InstalledAppSummary
 import dev.anjelojcr.slimdroid.tools.ThemePalette
 import dev.anjelojcr.slimdroid.ui.ToolRoute
-import dev.anjelojcr.slimdroid.ui.components.AppIconView
 import dev.anjelojcr.slimdroid.ui.components.SectionHeader
 import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import kotlinx.coroutines.Dispatchers
@@ -127,33 +122,62 @@ fun CustomBackgroundLayer(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeCustomizerScreen(
     onCustomizationChanged: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            SectionHeader(
+                title = tr("Personalización, Fondos y Paletas", "Appearance, Wallpapers & Palettes"),
+                subtitle = tr(
+                    "Elige entre 5 fondos de ejemplo o tu propia foto, paletas de colores y el orden de los bloques de Inicio.",
+                    "Pick from 5 sample wallpapers or your own photo, color palettes, and Home section order."
+                ),
+                icon = Icons.Filled.Palette,
+                accent = CategoryAccents.SystemUi
+            )
+        }
+        item {
+            HomeCustomizationSectionContent(onCustomizationChanged = onCustomizationChanged)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HomeCustomizationSectionContent(
+    onCustomizationChanged: () -> Unit,
+    isPreview: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val es = isSpanishUi()
 
-    var config by remember { mutableStateOf(HomeCustomizationManager.loadConfig(context)) }
-    var pureBlack by remember { mutableStateOf(SystemSettingsManager.isPureBlack(context)) }
-    var hasCustomFile by remember { mutableStateOf(HomeCustomizationManager.hasCustomBackgroundFile(context)) }
+    var config by remember {
+        mutableStateOf(if (isPreview) HomeCustomizationConfig() else HomeCustomizationManager.loadConfig(context))
+    }
+    var pureBlack by remember {
+        mutableStateOf(if (isPreview) false else SystemSettingsManager.isPureBlack(context))
+    }
+    var hasCustomFile by remember {
+        mutableStateOf(if (isPreview) false else HomeCustomizationManager.hasCustomBackgroundFile(context))
+    }
     var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-
-    var showAppsPicker by remember { mutableStateOf(false) }
     var showProToolsPicker by remember { mutableStateOf(false) }
-    var launchableApps by remember { mutableStateOf<List<InstalledAppSummary>>(emptyList()) }
-    var appLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     fun updateConfig(next: HomeCustomizationConfig) {
         config = next
-        HomeCustomizationManager.saveConfig(context, next)
+        if (!isPreview) HomeCustomizationManager.saveConfig(context, next)
         onCustomizationChanged()
     }
 
     LaunchedEffect(hasCustomFile) {
-        if (hasCustomFile) {
+        if (!isPreview && hasCustomFile) {
             previewBitmap = withContext(Dispatchers.IO) {
                 HomeCustomizationManager.loadCustomBackgroundBitmap(context)?.asImageBitmap()
             }
@@ -162,22 +186,8 @@ fun HomeCustomizerScreen(
         }
     }
 
-    LaunchedEffect(config.pinnedAppPackages) {
-        if (config.pinnedAppPackages.isNotEmpty()) {
-            val pm = context.packageManager
-            appLabels = withContext(Dispatchers.IO) {
-                config.pinnedAppPackages.associateWith { pkg ->
-                    runCatching {
-                        val ai = pm.getApplicationInfo(pkg, 0)
-                        pm.getApplicationLabel(ai).toString()
-                    }.getOrDefault(pkg.substringAfterLast('.'))
-                }
-            }
-        }
-    }
-
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+        if (uri != null && !isPreview) {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     HomeCustomizationManager.saveCustomBackground(context, uri)
@@ -205,540 +215,374 @@ fun HomeCustomizerScreen(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            SectionHeader(
-                title = tr("Personalizar Inicio y Tema", "Customize Home & Theme"),
-                subtitle = tr(
-                    "Elige fondo de galería o degradado, paletas de colores, qué apps aparecen en el Inicio y el orden de cada bloque.",
-                    "Pick a gallery wallpaper or gradient, color palettes, which installed apps appear on Home, and section order."
-                ),
-                icon = Icons.Filled.Palette,
-                accent = CategoryAccents.SystemUi
-            )
+    val cs = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 1. Wallpaper & 5 Sample Backgrounds
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = cs.surfaceContainer,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.30f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.Image, null, tint = cs.primary, modifier = Modifier.size(20.dp))
+                    Text(
+                        tr("Fondos (5 ejemplos + tu galería)", "Wallpapers (5 samples + gallery)"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Live mini preview
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(112.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(cs.surfaceContainerLow)
+                        .border(1.dp, cs.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                ) {
+                    CustomBackgroundLayer(config = config, customBitmap = previewBitmap)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = cs.surfaceContainer.copy(
+                            alpha = if (config.bgPreset != HomeBgPreset.NONE) config.cardOpacity else 1f
+                        ),
+                        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.3f)),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth(0.84f)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = config.customHeaderTitle.ifBlank { tr("Vista previa de Inicio", "Home Preview") },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${config.palette.label(es)} · ${config.bgPreset.label(es)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurface
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { imagePicker.launch(arrayOf("image/*")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Image, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("Elegir foto", "Pick Photo"), maxLines = 1, softWrap = false)
+                    }
+                    if (config.bgPreset != HomeBgPreset.NONE || hasCustomFile) {
+                        OutlinedButton(
+                            onClick = {
+                                if (!isPreview) HomeCustomizationManager.clearCustomBackground(context)
+                                hasCustomFile = false
+                                previewBitmap = null
+                                updateConfig(config.copy(bgPreset = HomeBgPreset.NONE))
+                            }
+                        ) {
+                            Icon(Icons.Filled.DeleteOutline, contentDescription = tr("Quitar", "Clear"), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                // 5 example backgrounds + Default Theme (+ Custom Image if saved)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val presets = HomeBgPreset.entries.filter {
+                        it != HomeBgPreset.CUSTOM_IMAGE || hasCustomFile
+                    }
+                    presets.forEach { preset ->
+                        val selected = config.bgPreset == preset
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { updateConfig(config.copy(bgPreset = preset)) }
+                                .padding(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(74.dp)
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .then(
+                                        when {
+                                            preset == HomeBgPreset.CUSTOM_IMAGE && previewBitmap != null -> Modifier
+                                            preset == HomeBgPreset.NONE -> Modifier.background(cs.surfaceContainerHighest)
+                                            else -> Modifier.background(
+                                                Brush.linearGradient(
+                                                    listOf(Color(preset.startHex), Color(preset.endHex))
+                                                )
+                                            )
+                                        }
+                                    )
+                                    .border(
+                                        width = if (selected) 2.5.dp else 1.dp,
+                                        color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.5f),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (preset == HomeBgPreset.CUSTOM_IMAGE && previewBitmap != null) {
+                                    Image(
+                                        bitmap = previewBitmap!!,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                if (selected) {
+                                    Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = preset.label(es),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.width(78.dp)
+                            )
+                        }
+                    }
+                }
+
+                Column {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(tr("Oscurecimiento del fondo", "Background Dim"), style = MaterialTheme.typography.bodySmall)
+                        Text("${(config.bgDimAlpha * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = config.bgDimAlpha,
+                        onValueChange = { updateConfig(config.copy(bgDimAlpha = it.coerceIn(0.15f, 0.85f))) },
+                        valueRange = 0.15f..0.85f
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(tr("Opacidad de tarjetas", "Card Opacity"), style = MaterialTheme.typography.bodySmall)
+                        Text("${(config.cardOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = config.cardOpacity,
+                        onValueChange = { updateConfig(config.copy(cardOpacity = it.coerceIn(0.55f, 1.0f))) },
+                        valueRange = 0.55f..1.0f
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(tr("Aplicar fondo en toda la app", "Apply Wallpaper App-Wide"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            tr("Si está apagado, solo se ve en Inicio.", "When off, shown only on the Home tab."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = config.applyBgAppWide,
+                        onCheckedChange = { updateConfig(config.copy(applyBgAppWide = it)) }
+                    )
+                }
+            }
         }
 
-        // 1. Wallpaper & Background card
-        item {
-            val cs = MaterialTheme.colorScheme
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfaceContainer,
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.30f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.Image, null, tint = cs.primary, modifier = Modifier.size(20.dp))
-                        Text(tr("Fondo de pantalla", "Background & Wallpaper"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
+        // 2. Color Palettes, AMOLED & Custom Header Title
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = cs.surfaceContainer,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.30f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.Palette, null, tint = cs.primary, modifier = Modifier.size(20.dp))
+                    Text(tr("Paletas de colores", "Color Palettes"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
 
-                    // Live mini preview
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(126.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(cs.surfaceContainerLow)
-                            .border(1.dp, cs.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                    ) {
-                        CustomBackgroundLayer(config = config, customBitmap = previewBitmap)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ThemePalette.entries.forEach { pal ->
+                        val selected = config.palette == pal
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = cs.surfaceContainer.copy(
-                                alpha = if (config.bgPreset != HomeBgPreset.NONE) config.cardOpacity else 1f
-                            ),
-                            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.3f)),
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .fillMaxWidth(0.84f)
+                            onClick = { updateConfig(config.copy(palette = pal)) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.35f)
+                            )
                         ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = config.customHeaderTitle.ifBlank { tr("Vista previa de Inicio", "Home Preview") },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${config.palette.label(es)} · ${config.bgPreset.label(es)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = cs.onSurface
-                                )
-                            }
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { imagePicker.launch(arrayOf("image/*")) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Filled.Image, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(tr("Elegir imagen", "Pick Image"), maxLines = 1, softWrap = false)
-                        }
-                        if (config.bgPreset != HomeBgPreset.NONE || hasCustomFile) {
-                            OutlinedButton(
-                                onClick = {
-                                    HomeCustomizationManager.clearCustomBackground(context)
-                                    hasCustomFile = false
-                                    previewBitmap = null
-                                    updateConfig(config.copy(bgPreset = HomeBgPreset.NONE))
-                                }
-                            ) {
-                                Icon(Icons.Filled.DeleteOutline, contentDescription = tr("Quitar", "Clear"), modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-
-                    // Gradient / preset swatches
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val presets = HomeBgPreset.entries.filter {
-                            it != HomeBgPreset.CUSTOM_IMAGE || hasCustomFile
-                        }
-                        presets.forEach { preset ->
-                            val selected = config.bgPreset == preset
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { updateConfig(config.copy(bgPreset = preset)) }
-                                    .padding(4.dp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(16.dp)
                                         .clip(CircleShape)
-                                        .then(
-                                            when {
-                                                preset == HomeBgPreset.CUSTOM_IMAGE && previewBitmap != null ->
-                                                    Modifier
-                                                preset == HomeBgPreset.NONE ->
-                                                    Modifier.background(cs.surfaceContainerHighest)
-                                                else ->
-                                                    Modifier.background(
-                                                        Brush.linearGradient(
-                                                            listOf(Color(preset.startHex), Color(preset.endHex))
-                                                        )
-                                                    )
-                                            }
-                                        )
-                                        .border(
-                                            width = if (selected) 3.dp else 1.dp,
-                                            color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.5f),
-                                            shape = CircleShape
-                                        ),
+                                        .background(Color(pal.previewColorHex)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (preset == HomeBgPreset.CUSTOM_IMAGE && previewBitmap != null) {
-                                        Image(
-                                            bitmap = previewBitmap!!,
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
                                     if (selected) {
-                                        Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(11.dp))
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = preset.label(es),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = pal.label(es),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.width(66.dp)
+                                    softWrap = false
                                 )
                             }
                         }
-                    }
-
-                    // Dimming & Card opacity sliders
-                    Column {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(tr("Oscurecimiento del fondo", "Background Dim"), style = MaterialTheme.typography.bodySmall)
-                            Text("${(config.bgDimAlpha * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Slider(
-                            value = config.bgDimAlpha,
-                            onValueChange = { updateConfig(config.copy(bgDimAlpha = it.coerceIn(0.15f, 0.85f))) },
-                            valueRange = 0.15f..0.85f
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(tr("Opacidad de tarjetas", "Card Opacity"), style = MaterialTheme.typography.bodySmall)
-                            Text("${(config.cardOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Slider(
-                            value = config.cardOpacity,
-                            onValueChange = { updateConfig(config.copy(cardOpacity = it.coerceIn(0.55f, 1.0f))) },
-                            valueRange = 0.55f..1.0f
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(tr("Aplicar fondo en toda la app", "Apply Wallpaper App-Wide"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                tr("Si está apagado, solo se muestra en la pestaña Inicio.", "When off, shown only on the Home tab."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = config.applyBgAppWide,
-                            onCheckedChange = { updateConfig(config.copy(applyBgAppWide = it)) }
-                        )
                     }
                 }
-            }
-        }
 
-        // 2. Color Palettes & Header Title
-        item {
-            val cs = MaterialTheme.colorScheme
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfaceContainer,
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.30f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.Palette, null, tint = cs.primary, modifier = Modifier.size(20.dp))
-                        Text(tr("Paleta de colores y estilo", "Color Palette & Style"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(tr("Negro puro AMOLED", "Pure Black AMOLED"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Fondo #000000 para ahorro OLED.", "#000000 background for OLED savings."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                     }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ThemePalette.entries.forEach { pal ->
-                            val selected = config.palette == pal
-                            Surface(
-                                onClick = { updateConfig(config.copy(palette = pal)) },
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
-                                border = BorderStroke(
-                                    width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.35f)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(pal.previewColorHex)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (selected) {
-                                            Icon(Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(11.dp))
-                                        }
-                                    }
-                                    Text(
-                                        text = pal.label(es),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
+                    Switch(
+                        checked = pureBlack,
+                        onCheckedChange = {
+                            pureBlack = it
+                            if (!isPreview) SystemSettingsManager.setPureBlack(context, it)
+                            onCustomizationChanged()
                         }
-                    }
-
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(tr("Negro puro AMOLED", "Pure Black AMOLED"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(tr("Fondo #000000 para ahorro OLED.", "#000000 background for OLED savings."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = pureBlack,
-                            onCheckedChange = {
-                                pureBlack = it
-                                SystemSettingsManager.setPureBlack(context, it)
-                                onCustomizationChanged()
-                            }
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = config.customHeaderTitle,
-                        onValueChange = { updateConfig(config.copy(customHeaderTitle = it.take(40))) },
-                        label = { Text(tr("Título personalizado del Inicio", "Custom Home Header Title")) },
-                        placeholder = { Text(tr("Ej. Mi DroidForge, Modo Gamer…", "e.g. My DroidForge, Gaming Rig…")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
                     )
                 }
+
+                OutlinedTextField(
+                    value = config.customHeaderTitle,
+                    onValueChange = { updateConfig(config.copy(customHeaderTitle = it.take(40))) },
+                    label = { Text(tr("Título personalizado del Inicio", "Custom Home Header Title")) },
+                    placeholder = { Text(tr("Ej. Mi DroidForge, Modo Gamer…", "e.g. My DroidForge, Gaming Rig…")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
-        // 3. Pinned Installed Apps Launcher
-        item {
-            val cs = MaterialTheme.colorScheme
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfaceContainer,
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.30f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.Apps, null, tint = CategoryAccents.Apps, modifier = Modifier.size(20.dp))
+        // 3. Reorderable Home Sections & Pro Tool Cards
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = cs.surfaceContainer,
+            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.30f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.ViewAgenda, null, tint = CategoryAccents.Device, modifier = Modifier.size(20.dp))
+                    Text(tr("Bloques y orden del Inicio", "Home Layout & Sections"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+
+                val ordered = HomeCustomizationManager.normalizeSectionOrder(config.sectionOrder)
+                ordered.forEachIndexed { idx, section ->
+                    val visible = section !in config.hiddenSections
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cs.surfaceContainerHigh.copy(alpha = if (visible) 1f else 0.45f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            tr("Apps fijadas en Inicio (${config.pinnedAppPackages.size}/${HomeCustomizationManager.MAX_PINNED_APPS})", "Pinned Apps on Home (${config.pinnedAppPackages.size}/${HomeCustomizationManager.MAX_PINNED_APPS})"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = section.label(es),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            enabled = idx > 0,
+                            onClick = { updateConfig(config.copy(sectionOrder = HomeCustomizationManager.moveSection(ordered, section, -1))) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Subir", "Move up"))
+                        }
+                        IconButton(
+                            enabled = idx < ordered.lastIndex,
+                            onClick = { updateConfig(config.copy(sectionOrder = HomeCustomizationManager.moveSection(ordered, section, 1))) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Bajar", "Move down"))
+                        }
+                        Switch(
+                            checked = visible,
+                            onCheckedChange = { show ->
+                                val nextHidden = if (show) config.hiddenSections - section else config.hiddenSections + section
+                                updateConfig(config.copy(hiddenSections = nextHidden))
+                            }
                         )
                     }
-                    Text(
-                        tr(
-                            "Elige las apps instaladas en tu teléfono que quieres abrir directo desde la pantalla de Inicio.",
-                            "Select installed apps on your phone to launch straight from the Home tab."
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant
-                    )
-
-                    if (config.pinnedAppPackages.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            config.pinnedAppPackages.forEach { pkg ->
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = cs.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.3f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        AppIconView(packageName = pkg, size = 24.dp)
-                                        Text(
-                                            text = appLabels[pkg] ?: pkg.substringAfterLast('.'),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        IconButton(
-                                            onClick = {
-                                                updateConfig(
-                                                    config.copy(
-                                                        pinnedAppPackages = HomeCustomizationManager.togglePinnedApp(config.pinnedAppPackages, pkg)
-                                                    )
-                                                )
-                                            },
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Icon(Icons.Filled.Close, contentDescription = tr("Quitar", "Remove"), modifier = Modifier.size(14.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Button(
-                        onClick = {
-                            showAppsPicker = true
-                            if (launchableApps.isEmpty()) {
-                                scope.launch {
-                                    launchableApps = withContext(Dispatchers.IO) {
-                                        HomeCustomizationManager.listLaunchableApps(context)
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(tr("Elegir apps del teléfono", "Pick Phone Apps"))
-                    }
                 }
-            }
-        }
 
-        // 4. Reorderable Home Sections + Custom Pro Shortcuts
-        item {
-            val cs = MaterialTheme.colorScheme
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfaceContainer,
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.30f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.ViewAgenda, null, tint = CategoryAccents.Device, modifier = Modifier.size(20.dp))
-                        Text(tr("Orden y bloques del Inicio", "Home Layout & Sections"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
+                HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
 
-                    val ordered = HomeCustomizationManager.normalizeSectionOrder(config.sectionOrder)
-                    ordered.forEachIndexed { idx, section ->
-                        val visible = section !in config.hiddenSections
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(cs.surfaceContainerHigh.copy(alpha = if (visible) 1f else 0.45f))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = section.label(es),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            IconButton(
-                                enabled = idx > 0,
-                                onClick = { updateConfig(config.copy(sectionOrder = HomeCustomizationManager.moveSection(ordered, section, -1))) },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Subir", "Move up"))
-                            }
-                            IconButton(
-                                enabled = idx < ordered.lastIndex,
-                                onClick = { updateConfig(config.copy(sectionOrder = HomeCustomizationManager.moveSection(ordered, section, 1))) },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Bajar", "Move down"))
-                            }
-                            Switch(
-                                checked = visible,
-                                onCheckedChange = { show ->
-                                    val nextHidden = if (show) config.hiddenSections - section else config.hiddenSections + section
-                                    updateConfig(config.copy(hiddenSections = nextHidden))
-                                }
-                            )
-                        }
-                    }
+                OutlinedButton(
+                    onClick = { showProToolsPicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(tr("Elegir herramientas Pro en Inicio (${config.proToolRouteNames.size})", "Pick Pro Tool Cards (${config.proToolRouteNames.size})"))
+                }
 
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
-
-                    OutlinedButton(
-                        onClick = { showProToolsPicker = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(tr("Elegir herramientas Pro en Inicio (${config.proToolRouteNames.size})", "Pick Pro Tool Cards (${config.proToolRouteNames.size})"))
-                    }
-
-                    OutlinedButton(
-                        onClick = {
+                OutlinedButton(
+                    onClick = {
+                        if (!isPreview) {
                             HomeCustomizationManager.resetConfig(context)
                             SystemSettingsManager.setPureBlack(context, false)
-                            pureBlack = false
-                            hasCustomFile = false
-                            previewBitmap = null
                             config = HomeCustomizationManager.loadConfig(context)
-                            onCustomizationChanged()
-                            Toast.makeText(
-                                context,
-                                AppLocaleManager.tr(context, "Inicio y tema restablecidos", "Home & theme reset to default"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Filled.RestartAlt, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(tr("Restablecer todo por defecto", "Reset All to Default"))
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAppsPicker) {
-        var search by remember { mutableStateOf("") }
-        val filtered = remember(launchableApps, search) {
-            launchableApps.filter {
-                search.isBlank() || it.label.contains(search, true) || it.packageName.contains(search, true)
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { showAppsPicker = false },
-            title = { Text(tr("Elegir apps para el Inicio", "Pick Apps for Home")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        leadingIcon = { Icon(Icons.Filled.Search, null) },
-                        placeholder = { Text(tr("Buscar app…", "Search app…")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    LazyColumn(modifier = Modifier.height(340.dp)) {
-                        items(filtered, key = { it.packageName }) { app ->
-                            val checked = app.packageName in config.pinnedAppPackages
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        val next = HomeCustomizationManager.togglePinnedApp(config.pinnedAppPackages, app.packageName)
-                                        updateConfig(config.copy(pinnedAppPackages = next))
-                                    }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                AppIconView(packageName = app.packageName, size = 34.dp)
-                                Column(Modifier.weight(1f)) {
-                                    Text(app.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = {
-                                        val next = HomeCustomizationManager.togglePinnedApp(config.pinnedAppPackages, app.packageName)
-                                        updateConfig(config.copy(pinnedAppPackages = next))
-                                    }
-                                )
-                            }
+                        } else {
+                            config = HomeCustomizationConfig()
                         }
-                    }
+                        pureBlack = false
+                        hasCustomFile = false
+                        previewBitmap = null
+                        onCustomizationChanged()
+                        Toast.makeText(
+                            context,
+                            AppLocaleManager.tr(context, "Inicio y tema restablecidos", "Home & theme reset to default"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.RestartAlt, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr("Restablecer todo por defecto", "Reset All to Default"))
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAppsPicker = false }) { Text(tr("Listo", "Done")) }
             }
-        )
+        }
     }
 
     if (showProToolsPicker) {
@@ -769,11 +613,8 @@ fun HomeCustomizerScreen(
                                     .fillMaxWidth()
                                     .clickable {
                                         val cur = config.proToolRouteNames.toMutableList()
-                                        if (checked) {
-                                            cur.remove(tool.name)
-                                        } else if (cur.size < HomeCustomizationManager.MAX_PRO_ROUTES) {
-                                            cur.add(tool.name)
-                                        }
+                                        if (checked) cur.remove(tool.name)
+                                        else if (cur.size < HomeCustomizationManager.MAX_PRO_ROUTES) cur.add(tool.name)
                                         updateConfig(config.copy(proToolRouteNames = cur))
                                     }
                                     .padding(vertical = 6.dp),
@@ -789,11 +630,8 @@ fun HomeCustomizerScreen(
                                     checked = checked,
                                     onCheckedChange = {
                                         val cur = config.proToolRouteNames.toMutableList()
-                                        if (checked) {
-                                            cur.remove(tool.name)
-                                        } else if (cur.size < HomeCustomizationManager.MAX_PRO_ROUTES) {
-                                            cur.add(tool.name)
-                                        }
+                                        if (checked) cur.remove(tool.name)
+                                        else if (cur.size < HomeCustomizationManager.MAX_PRO_ROUTES) cur.add(tool.name)
                                         updateConfig(config.copy(proToolRouteNames = cur))
                                     }
                                 )

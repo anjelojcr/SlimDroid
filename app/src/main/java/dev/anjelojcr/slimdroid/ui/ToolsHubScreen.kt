@@ -328,7 +328,7 @@ enum class ToolRoute(
     ),
     HOME_CUSTOMIZER(
         "Customize Home & Theme", "Personalizar Inicio y Tema",
-        "Wallpaper, 8 color palettes, reorder blocks & pin apps on Home", "Fondo de galería, 8 paletas, orden de bloques y apps en Inicio",
+        "5 sample wallpapers, photo, 8 palettes & section order", "5 fondos de ejemplo, foto, 8 paletas y orden de bloques",
         ToolCategory.SYSTEM_UI, Icons.Filled.Palette
     ),
     QS_TILES(

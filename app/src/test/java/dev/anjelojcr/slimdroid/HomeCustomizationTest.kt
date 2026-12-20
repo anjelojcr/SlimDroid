@@ -12,7 +12,7 @@ import org.junit.Test
 class HomeCustomizationTest {
 
     @Test
-    fun configSerializeAndParseRoundtripWithClamping() {
+    fun configSerializeAndParseRoundtripWithClampingAndLegacyIgnored() {
         val original = HomeCustomizationConfig(
             palette = ThemePalette.EMERALD,
             bgPreset = HomeBgPreset.AURORA_GREEN,
@@ -20,9 +20,8 @@ class HomeCustomizationTest {
             cardOpacity = 0.20f, // should clamp to 0.55f
             applyBgAppWide = true,
             customHeaderTitle = "Mi DroidForge Pro",
-            sectionOrder = listOf(HomeSection.PINNED_APPS, HomeSection.TELEMETRY),
+            sectionOrder = listOf(HomeSection.PRO_SHORTCUTS, HomeSection.TELEMETRY),
             hiddenSections = setOf(HomeSection.DPI_DENSITY),
-            pinnedAppPackages = listOf("com.whatsapp", "com.android.chrome", "com.whatsapp"),
             proToolRouteNames = listOf("SYSTEM_DOCTOR", "LOCAL_WEB_PANEL")
         )
         val json = HomeCustomizationManager.serializeConfig(original)
@@ -34,12 +33,18 @@ class HomeCustomizationTest {
         assertEquals(0.55f, parsed.cardOpacity, 0.001f)
         assertTrue(parsed.applyBgAppWide)
         assertEquals("Mi DroidForge Pro", parsed.customHeaderTitle)
-        assertEquals(HomeSection.PINNED_APPS, parsed.sectionOrder[0])
+        assertEquals(HomeSection.PRO_SHORTCUTS, parsed.sectionOrder[0])
         assertEquals(HomeSection.TELEMETRY, parsed.sectionOrder[1])
         assertEquals(HomeSection.entries.size, parsed.sectionOrder.size)
         assertEquals(setOf(HomeSection.DPI_DENSITY), parsed.hiddenSections)
-        assertEquals(listOf("com.whatsapp", "com.android.chrome"), parsed.pinnedAppPackages)
         assertEquals(listOf("SYSTEM_DOCTOR", "LOCAL_WEB_PANEL"), parsed.proToolRouteNames)
+
+        // Legacy v5.1.0 JSON containing removed PINNED_APPS parses safely without failing
+        val legacy = """{"palette":"AMETHYST","sectionOrder":["PINNED_APPS","TELEMETRY"],"pinnedAppPackages":["com.whatsapp"]}"""
+        val parsedLegacy = HomeCustomizationManager.parseConfig(legacy)
+        assertEquals(ThemePalette.AMETHYST, parsedLegacy.palette)
+        assertEquals(HomeSection.TELEMETRY, parsedLegacy.sectionOrder[0])
+        assertEquals(HomeSection.entries.size, parsedLegacy.sectionOrder.size)
     }
 
     @Test
@@ -67,15 +72,11 @@ class HomeCustomizationTest {
     }
 
     @Test
-    fun togglePinnedAppDeduplicatesAndRespectsMaxCap() {
-        val start = listOf("com.a", "com.b", "com.a")
-        val removed = HomeCustomizationManager.togglePinnedApp(start, "com.a", maxApps = 4)
-        assertEquals(listOf("com.b"), removed)
-
-        val added = HomeCustomizationManager.togglePinnedApp(listOf("a", "b", "c"), "d", maxApps = 4)
-        assertEquals(listOf("a", "b", "c", "d"), added)
-
-        val capped = HomeCustomizationManager.togglePinnedApp(added, "e", maxApps = 4)
-        assertEquals(listOf("a", "b", "c", "d"), capped)
+    fun providesFiveSampleGradientBackgrounds() {
+        val samples = HomeBgPreset.entries.filter {
+            it != HomeBgPreset.NONE && it != HomeBgPreset.CUSTOM_IMAGE
+        }
+        assertEquals(5, samples.size)
+        assertEquals(8, ThemePalette.entries.size)
     }
 }

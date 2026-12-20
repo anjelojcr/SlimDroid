@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +45,6 @@ import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PrivacyTip
@@ -118,7 +116,6 @@ import dev.anjelojcr.slimdroid.tools.RotationManager
 import dev.anjelojcr.slimdroid.tools.StorageAnalyzerManager
 import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
 import dev.anjelojcr.slimdroid.ui.ToolRoute
-import dev.anjelojcr.slimdroid.ui.components.AppIconView
 import dev.anjelojcr.slimdroid.ui.components.MetricBadgeTile
 import dev.anjelojcr.slimdroid.ui.components.SectionHeader
 import dev.anjelojcr.slimdroid.ui.components.ToolIconBadge
@@ -172,7 +169,6 @@ fun HomeDashboardScreen(
 
     val customConfig = remember(customizationSignal) { HomeCustomizationManager.loadConfig(context) }
     var homeBgBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    var pinnedAppLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     LaunchedEffect(customizationSignal, customConfig.bgPreset, customConfig.applyBgAppWide) {
         homeBgBitmap = if (!customConfig.applyBgAppWide && customConfig.bgPreset == HomeBgPreset.CUSTOM_IMAGE) {
@@ -181,21 +177,6 @@ fun HomeDashboardScreen(
             }
         } else {
             null
-        }
-    }
-
-    LaunchedEffect(customConfig.pinnedAppPackages) {
-        if (customConfig.pinnedAppPackages.isNotEmpty()) {
-            val pm = context.packageManager
-            pinnedAppLabels = withContext(Dispatchers.IO) {
-                customConfig.pinnedAppPackages.associateWith { pkg ->
-                    runCatching {
-                        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-                    }.getOrDefault(pkg.substringAfterLast('.'))
-                }
-            }
-        } else {
-            pinnedAppLabels = emptyMap()
         }
     }
 
@@ -320,32 +301,20 @@ fun HomeDashboardScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(
-                                onClick = onOpenCustomizer,
-                                shape = CircleShape,
-                                color = cs.surfaceContainerHighest,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.Palette, contentDescription = tr("Personalizar", "Customize"), tint = cs.primary, modifier = Modifier.size(18.dp))
+                        Surface(
+                            onClick = {
+                                scope.launch {
+                                    metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
+                                    batterySnap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) }
+                                    storageFreeTotal = withContext(Dispatchers.IO) { StorageAnalyzerManager.quickSummary() }
                                 }
-                            }
-                            Surface(
-                                onClick = {
-                                    scope.launch {
-                                        metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
-                                        batterySnap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) }
-                                        storageFreeTotal = withContext(Dispatchers.IO) { StorageAnalyzerManager.quickSummary() }
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = cs.surfaceContainerHighest,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = tr("Actualizar", "Refresh"), tint = cs.primary, modifier = Modifier.size(19.dp))
-                                }
+                            },
+                            shape = CircleShape,
+                            color = cs.surfaceContainerHighest,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Refresh, contentDescription = tr("Actualizar", "Refresh"), tint = cs.primary, modifier = Modifier.size(19.dp))
                             }
                         }
                     }
@@ -389,86 +358,6 @@ fun HomeDashboardScreen(
                             onClick = { onOpenTool(ToolRoute.REFRESH_RATE) },
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                }
-            }
-        }
-
-        HomeSection.PINNED_APPS -> item(key = "sec_PINNED_APPS") {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = cardBg),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = tr("Mis Apps", "My Apps"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(
-                            onClick = onOpenCustomizer,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(tr("Editar", "Edit"))
-                        }
-                    }
-                    if (customConfig.pinnedAppPackages.isEmpty()) {
-                        OutlinedButton(
-                            onClick = onOpenCustomizer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(tr("Elegir apps para el Inicio", "Choose Apps for Home"))
-                        }
-                    } else {
-                        customConfig.pinnedAppPackages.chunked(4).forEach { rowPkgs ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowPkgs.forEach { pkg ->
-                                    val label = pinnedAppLabels[pkg] ?: pkg.substringAfterLast('.')
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .clickable {
-                                                val ok = HomeCustomizationManager.launchApp(context, pkg)
-                                                if (!ok) {
-                                                    Toast.makeText(
-                                                        context,
-                                                        AppLocaleManager.tr(context, "No se pudo abrir $label", "Unable to launch $label"),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                            }
-                                            .padding(vertical = 6.dp, horizontal = 2.dp)
-                                    ) {
-                                        AppIconView(packageName = pkg, contentDescription = label, size = 44.dp)
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                repeat(4 - rowPkgs.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        }
                     }
                 }
             }

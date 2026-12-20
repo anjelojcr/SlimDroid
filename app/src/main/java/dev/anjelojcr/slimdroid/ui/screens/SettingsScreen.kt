@@ -227,101 +227,31 @@ fun SettingsAndBackupScreen(
             )
         }
 
-        // 3. APPEARANCE & PRIVILEGED ENGINE
+        // 3. APPEARANCE, 5 SAMPLE WALLPAPERS, COLOR PALETTES & HOME LAYOUT
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsSectionLabel(tr("Personalización y motor", "Personalization & Engine"))
+                SettingsSectionLabel(tr("Apariencia, Fondos y Paletas", "Appearance, Wallpapers & Palettes"))
+                HomeCustomizationSectionContent(
+                    onCustomizationChanged = onThemeChanged,
+                    isPreview = isPreview
+                )
+            }
+        }
+
+        // 3A. PRIVILEGED ENGINE
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsSectionLabel(tr("Motor privilegiado", "Privileged Engine"))
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onOpenHomeCustomizer)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            SettingsIconBox(
-                                icon = Icons.Filled.Palette,
-                                accent = CategoryAccents.SystemUi,
-                                size = 38.dp,
-                                iconSize = 20.dp
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("Personalizar Inicio, Fondos y Paletas", "Customize Home, Wallpaper & Palettes"),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = tr("Imagen de galería, 8 colores, bloques y apps en Inicio", "Gallery photo, 8 palettes, sections & Home apps"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.Palette,
-                            accent = MaterialTheme.colorScheme.primary,
-                            title = tr("Color dinámico Material You", "Material You Dynamic Color"),
-                            subtitle = tr("Extrae tonos del fondo de pantalla", "Extracts tones from your wallpaper"),
-                            checked = dynamicColor,
-                            onCheckedChange = { v ->
-                                dynamicColor = v
-                                if (!isPreview) {
-                                    SystemSettingsManager.setDynamicColor(context, v)
-                                    val cfg = HomeCustomizationManager.loadConfig(context)
-                                    val nextPal = if (v) ThemePalette.DYNAMIC else {
-                                        if (cfg.palette == ThemePalette.DYNAMIC) ThemePalette.CYBER_BLUE else cfg.palette
-                                    }
-                                    HomeCustomizationManager.saveConfig(context, cfg.copy(palette = nextPal))
-                                }
-                                onThemeChanged()
-                            }
-                        )
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.Contrast,
-                            accent = CategoryAccents.Apps,
-                            title = tr("Negro puro AMOLED", "Pure Black AMOLED"),
-                            subtitle = tr("Ahorro máximo en paneles OLED (#000000)", "Maximum battery savings on OLED (#000000)"),
-                            checked = pureBlack,
-                            onCheckedChange = { v ->
-                                pureBlack = v
-                                if (!isPreview) SystemSettingsManager.setPureBlack(context, v)
-                                onThemeChanged()
-                            }
-                        )
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        PrivilegedEngineRow(
-                            backendStatus = backendStatus,
-                            onClick = onOpenSetup
-                        )
-                    }
+                    PrivilegedEngineRow(
+                        backendStatus = backendStatus,
+                        onClick = onOpenSetup
+                    )
                 }
             }
         }
