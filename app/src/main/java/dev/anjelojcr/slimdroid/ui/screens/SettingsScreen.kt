@@ -92,9 +92,11 @@ import dev.anjelojcr.slimdroid.data.BackendStatus
 import dev.anjelojcr.slimdroid.tools.AppLockMode
 import dev.anjelojcr.slimdroid.tools.BackupManager
 import dev.anjelojcr.slimdroid.tools.BootAutoStartPrefs
+import dev.anjelojcr.slimdroid.tools.HomeCustomizationManager
 import dev.anjelojcr.slimdroid.tools.ProfileManager
 import dev.anjelojcr.slimdroid.tools.SecurityLockManager
 import dev.anjelojcr.slimdroid.tools.SystemResetManager
+import dev.anjelojcr.slimdroid.tools.ThemePalette
 import dev.anjelojcr.slimdroid.tools.ZeroBackgroundGuard
 import dev.anjelojcr.slimdroid.ui.theme.CategoryAccents
 import dev.anjelojcr.slimdroid.ui.theme.SlimDroidTheme
@@ -111,7 +113,8 @@ fun SettingsAndBackupScreen(
     updateResult: UpdateCheckResult? = null,
     isCheckingUpdate: Boolean = false,
     backendStatus: BackendStatus = BackendStatus.ADB_ONLY,
-    onCheckUpdates: () -> Unit = {}
+    onCheckUpdates: () -> Unit = {},
+    onOpenHomeCustomizer: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
@@ -235,6 +238,46 @@ fun SettingsAndBackupScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOpenHomeCustomizer)
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SettingsIconBox(
+                                icon = Icons.Filled.Palette,
+                                accent = CategoryAccents.SystemUi,
+                                size = 38.dp,
+                                iconSize = 20.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("Personalizar Inicio, Fondos y Paletas", "Customize Home, Wallpaper & Palettes"),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = tr("Imagen de galería, 8 colores, bloques y apps en Inicio", "Gallery photo, 8 palettes, sections & Home apps"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
                         SettingsSwitchRow(
                             icon = Icons.Filled.Palette,
                             accent = MaterialTheme.colorScheme.primary,
@@ -243,7 +286,14 @@ fun SettingsAndBackupScreen(
                             checked = dynamicColor,
                             onCheckedChange = { v ->
                                 dynamicColor = v
-                                if (!isPreview) SystemSettingsManager.setDynamicColor(context, v)
+                                if (!isPreview) {
+                                    SystemSettingsManager.setDynamicColor(context, v)
+                                    val cfg = HomeCustomizationManager.loadConfig(context)
+                                    val nextPal = if (v) ThemePalette.DYNAMIC else {
+                                        if (cfg.palette == ThemePalette.DYNAMIC) ThemePalette.CYBER_BLUE else cfg.palette
+                                    }
+                                    HomeCustomizationManager.saveConfig(context, cfg.copy(palette = nextPal))
+                                }
                                 onThemeChanged()
                             }
                         )

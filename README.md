@@ -6,18 +6,18 @@
 
 > **Idioma / Language:** **🇪🇸 Español** | [🇬🇧 English](README.en.md)
 
-Completa **Caja de Herramientas del Sistema Android** (**78+ utilidades · 100% bajo demanda / Modo Cero 2do Plano**) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Bloqueo con Huella/PIN**, **Favoritos y Recientes en Inicio**, **Auditor de Privacidad (Cámara/Mic/GPS/Portapapeles)**, **Escáner Pre-Instalación de APK (ABI/firma/downgrade/trackers/SHA)**, **Panel Web Local desde PC (Wi-Fi + PIN temporal, auto-apagado al salir)**, **Historial de Batería y Temperatura sin 2do plano (`batterystats`)**, **Benchmark UFS/eMMC + Micrófono dB + Háptico**, **Doctor de Errores y Fallos (con modo vigilar en vivo solo en pantalla)**, **Motor de Automatización (Si X → Haz Y)**, **Salud Total 0–100**, **Snapshot Antes/Después + Revertir**, **Hub de Ajustes Ocultos (100% offline)**, **DNS Privado 1-Tap**, **Suite DevTools Pro**, **OTA con verificación SHA-256** y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
+Completa **Caja de Herramientas del Sistema Android** (**79+ utilidades · 100% bajo demanda / Modo Cero 2do Plano**) rediseñada con **Material 3 Expressive (Google Stitch)**, vistas nativas aceleradas en Java (`Canvas`), **Bloqueo con Huella/PIN**, **Favoritos y Recientes en Inicio**, **Auditor de Privacidad (Cámara/Mic/GPS/Portapapeles)**, **Escáner Pre-Instalación de APK (ABI/firma/downgrade/trackers/SHA)**, **Panel Web Local desde PC (Wi-Fi + PIN temporal, auto-apagado al salir)**, **Historial de Batería y Temperatura sin 2do plano (`batterystats`)**, **Benchmark UFS/eMMC + Micrófono dB + Háptico**, **Doctor de Errores y Fallos (con modo vigilar en vivo solo en pantalla)**, **Motor de Automatización (Si X → Haz Y)**, **Salud Total 0–100**, **Snapshot Antes/Después + Revertir**, **Hub de Ajustes Ocultos (100% offline)**, **DNS Privado 1-Tap**, **Suite DevTools Pro**, **OTA con verificación SHA-256** y motor unificado **Shizuku (ADB / Root)**, **Root directo (`su`)** y **ADB por PC**.
 
 [![Último Release](https://img.shields.io/github/v/release/anjelojcr/SlimDroid?label=Descargar%20APK&color=2ea44f)](https://github.com/anjelojcr/SlimDroid/releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/Licencia-GPL--3.0-blue.svg)](LICENSE)
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`DroidForge-v5.0.1-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`DroidForge-v5.1.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Conserva el mismo `applicationId` y firma V3 que SlimDroid `v2.0.1`+, así que actualiza directo desde el botón OTA sin perder tus perfiles).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 
-## Funcionalidades Completas (78+ Herramientas · Cero 2do Plano)
+## Funcionalidades Completas (79+ Herramientas · Cero 2do Plano)
 
 ### Pestañas Principales (Dock flotante Material 3 deslizable + Búsqueda Global)
 - **Inicio**: Cockpit de telemetría en vivo (RAM libre, Batería %/°C, Espacio libre, Pantalla Hz/DPI), controles rápidos (Cafeína, AOD, Juegos, RAM, SystemUI, Rotación), escalas de animación con **probador en vivo**, cuadro numérico directo de DPI y **Accesos rápidos Pro** (Firewall sin VPN, Autoarranque, Inspector APK, Logcat).

@@ -17,6 +17,7 @@ import dev.anjelojcr.slimdroid.core.SystemSettingsManager
 import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.shell.ShizukuEngine
 import dev.anjelojcr.slimdroid.tools.HiddenSettingsCatalogManager
+import dev.anjelojcr.slimdroid.tools.HomeCustomizationManager
 import dev.anjelojcr.slimdroid.tools.HomeShortcutPinManager
 import dev.anjelojcr.slimdroid.ui.SlimDroidRoot
 import dev.anjelojcr.slimdroid.ui.theme.SlimDroidTheme
@@ -67,13 +68,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val dynamic = themeSignal.let { SystemSettingsManager.isDynamicColor(this) }
             val pureBlack = themeSignal.let { SystemSettingsManager.isPureBlack(this) }
-            SlimDroidTheme(dynamicColor = dynamic, pureBlack = pureBlack) {
+            val palette = themeSignal.let { HomeCustomizationManager.loadConfig(this).palette }
+            SlimDroidTheme(dynamicColor = dynamic, pureBlack = pureBlack, palette = palette) {
                 SlimDroidRoot(
                     shizukuSignal = shizukuSignal,
                     onThemeChanged = { themeSignal++ },
                     onLanguageChanged = { recreate() },
                     shortcutToolRoute = shortcutToolRoute,
-                    shortcutSignal = shortcutSignal
+                    shortcutSignal = shortcutSignal,
+                    themeSignal = themeSignal
                 )
             }
         }

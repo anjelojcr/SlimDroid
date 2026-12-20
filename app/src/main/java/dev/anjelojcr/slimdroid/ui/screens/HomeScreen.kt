@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PrivacyTip
@@ -86,6 +88,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -101,6 +105,9 @@ import dev.anjelojcr.slimdroid.core.tr
 import dev.anjelojcr.slimdroid.tools.AlwaysOnDisplayManager
 import dev.anjelojcr.slimdroid.tools.BatteryHealthManager
 import dev.anjelojcr.slimdroid.tools.FavoritesManager
+import dev.anjelojcr.slimdroid.tools.HomeBgPreset
+import dev.anjelojcr.slimdroid.tools.HomeCustomizationManager
+import dev.anjelojcr.slimdroid.tools.HomeSection
 import dev.anjelojcr.slimdroid.tools.ZeroBackgroundGuard
 import dev.anjelojcr.slimdroid.tools.CaffeineManager
 import dev.anjelojcr.slimdroid.tools.DeveloperOptionsManager
@@ -111,6 +118,7 @@ import dev.anjelojcr.slimdroid.tools.RotationManager
 import dev.anjelojcr.slimdroid.tools.StorageAnalyzerManager
 import dev.anjelojcr.slimdroid.tools.SystemMetricsReader
 import dev.anjelojcr.slimdroid.ui.ToolRoute
+import dev.anjelojcr.slimdroid.ui.components.AppIconView
 import dev.anjelojcr.slimdroid.ui.components.MetricBadgeTile
 import dev.anjelojcr.slimdroid.ui.components.SectionHeader
 import dev.anjelojcr.slimdroid.ui.components.ToolIconBadge
@@ -134,7 +142,9 @@ fun HomeDashboardScreen(
     onOpenRamAnalyzer: () -> Unit = {},
     onOpenStorageAnalyzer: () -> Unit = {},
     onOpenBatteryTab: () -> Unit = {},
-    onOpenTool: (ToolRoute) -> Unit = {}
+    onOpenTool: (ToolRoute) -> Unit = {},
+    customizationSignal: Int = 0,
+    onOpenCustomizer: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -159,6 +169,35 @@ fun HomeDashboardScreen(
     var batterySnap by remember { mutableStateOf(BatteryHealthManager.readFastLocal(context)) }
     var storageFreeTotal by remember { mutableStateOf(StorageAnalyzerManager.cachedQuickSummary) }
     val activeHz = remember { RefreshRateManager.getActiveRate(context).toInt() }
+
+    val customConfig = remember(customizationSignal) { HomeCustomizationManager.loadConfig(context) }
+    var homeBgBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var pinnedAppLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    LaunchedEffect(customizationSignal, customConfig.bgPreset, customConfig.applyBgAppWide) {
+        homeBgBitmap = if (!customConfig.applyBgAppWide && customConfig.bgPreset == HomeBgPreset.CUSTOM_IMAGE) {
+            withContext(Dispatchers.IO) {
+                HomeCustomizationManager.loadCustomBackgroundBitmap(context)?.asImageBitmap()
+            }
+        } else {
+            null
+        }
+    }
+
+    LaunchedEffect(customConfig.pinnedAppPackages) {
+        if (customConfig.pinnedAppPackages.isNotEmpty()) {
+            val pm = context.packageManager
+            pinnedAppLabels = withContext(Dispatchers.IO) {
+                customConfig.pinnedAppPackages.associateWith { pkg ->
+                    runCatching {
+                        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                    }.getOrDefault(pkg.substringAfterLast('.'))
+                }
+            }
+        } else {
+            pinnedAppLabels = emptyMap()
+        }
+    }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -210,13 +249,26 @@ fun HomeDashboardScreen(
         }
     }
 
+    val hasHomeBg = customConfig.bgPreset != HomeBgPreset.NONE
+    val cardAlpha = if (hasHomeBg) customConfig.cardOpacity else 1f
+    val cardBg = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = cardAlpha)
+    val orderedSections = remember(customConfig.sectionOrder, customConfig.hiddenSections) {
+        HomeCustomizationManager.normalizeSectionOrder(customConfig.sectionOrder)
+            .filterNot { it in customConfig.hiddenSections }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (hasHomeBg && !customConfig.applyBgAppWide) {
+            CustomBackgroundLayer(config = customConfig, customBitmap = homeBgBitmap)
+        }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Hero Device Telemetry Cockpit (Google Stitch Material 3 Expressive)
-        item {
+        orderedSections.forEach { section ->
+            when (section) {
+        HomeSection.TELEMETRY -> item(key = "sec_TELEMETRY") {
             val cs = MaterialTheme.colorScheme
             val heroShape = RoundedCornerShape(24.dp)
             Box(
@@ -225,7 +277,11 @@ fun HomeDashboardScreen(
                     .clip(heroShape)
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(cs.surfaceContainerHigh, cs.surfaceContainer, cs.surfaceContainerLow)
+                            colors = listOf(
+                                cs.surfaceContainerHigh.copy(alpha = cardAlpha),
+                                cs.surfaceContainer.copy(alpha = cardAlpha),
+                                cs.surfaceContainerLow.copy(alpha = cardAlpha)
+                            )
                         )
                     )
                     .border(1.dp, cs.outlineVariant.copy(alpha = 0.30f), heroShape)
@@ -249,7 +305,7 @@ fun HomeDashboardScreen(
                                         .background(cs.primary)
                                 )
                                 Text(
-                                    text = tr("Estado del sistema", "System Status"),
+                                    text = customConfig.customHeaderTitle.ifBlank { tr("Estado del sistema", "System Status") },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -264,20 +320,32 @@ fun HomeDashboardScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Surface(
-                            onClick = {
-                                scope.launch {
-                                    metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
-                                    batterySnap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) }
-                                    storageFreeTotal = withContext(Dispatchers.IO) { StorageAnalyzerManager.quickSummary() }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                onClick = onOpenCustomizer,
+                                shape = CircleShape,
+                                color = cs.surfaceContainerHighest,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Palette, contentDescription = tr("Personalizar", "Customize"), tint = cs.primary, modifier = Modifier.size(18.dp))
                                 }
-                            },
-                            shape = CircleShape,
-                            color = cs.surfaceContainerHighest,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Refresh, contentDescription = tr("Actualizar", "Refresh"), tint = cs.primary, modifier = Modifier.size(19.dp))
+                            }
+                            Surface(
+                                onClick = {
+                                    scope.launch {
+                                        metrics = withContext(Dispatchers.IO) { SystemMetricsReader.read(context) }
+                                        batterySnap = withContext(Dispatchers.IO) { BatteryHealthManager.read(context) }
+                                        storageFreeTotal = withContext(Dispatchers.IO) { StorageAnalyzerManager.quickSummary() }
+                                    }
+                                },
+                                shape = CircleShape,
+                                color = cs.surfaceContainerHighest,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Refresh, contentDescription = tr("Actualizar", "Refresh"), tint = cs.primary, modifier = Modifier.size(19.dp))
+                                }
                             }
                         }
                     }
@@ -326,10 +394,90 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Quick Controls Grid
-        item {
+        HomeSection.PINNED_APPS -> item(key = "sec_PINNED_APPS") {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                colors = CardDefaults.cardColors(containerColor = cardBg),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = tr("Mis Apps", "My Apps"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(
+                            onClick = onOpenCustomizer,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(tr("Editar", "Edit"))
+                        }
+                    }
+                    if (customConfig.pinnedAppPackages.isEmpty()) {
+                        OutlinedButton(
+                            onClick = onOpenCustomizer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(tr("Elegir apps para el Inicio", "Choose Apps for Home"))
+                        }
+                    } else {
+                        customConfig.pinnedAppPackages.chunked(4).forEach { rowPkgs ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowPkgs.forEach { pkg ->
+                                    val label = pinnedAppLabels[pkg] ?: pkg.substringAfterLast('.')
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                val ok = HomeCustomizationManager.launchApp(context, pkg)
+                                                if (!ok) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        AppLocaleManager.tr(context, "No se pudo abrir $label", "Unable to launch $label"),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                            .padding(vertical = 6.dp, horizontal = 2.dp)
+                                    ) {
+                                        AppIconView(packageName = pkg, contentDescription = label, size = 44.dp)
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                repeat(4 - rowPkgs.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Quick Controls Grid
+        HomeSection.QUICK_CONTROLS -> item(key = "sec_QUICK_CONTROLS") {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = cardBg),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -449,9 +597,9 @@ fun HomeDashboardScreen(
         }
 
         // Animation Scales Card with Interactive Speed Tester
-        item {
+        HomeSection.ANIMATION_SCALES -> item(key = "sec_ANIMATION_SCALES") {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                colors = CardDefaults.cardColors(containerColor = cardBg),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -594,13 +742,13 @@ fun HomeDashboardScreen(
         }
 
         // Display Density & Smallest Width Card (Stitch M3 Expressive — clean numeric input + Apply)
-        item {
+        HomeSection.DPI_DENSITY -> item(key = "sec_DPI_DENSITY") {
             val cs = MaterialTheme.colorScheme
             val currentSw = SystemSettingsManager.getCurrentSmallestWidthDp(context)
             val currentDpi = SystemSettingsManager.getCurrentDensityDpi(context)
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = cs.surfaceContainer,
+                color = cardBg,
                 border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.28f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -725,7 +873,7 @@ fun HomeDashboardScreen(
         }
 
         // Zero-Background Guarantee + Favorites & Recents Strip (DroidForge v5.0)
-        item {
+        HomeSection.ZERO_BG_FAVS -> item(key = "sec_ZERO_BG_FAVS") {
             val esUi = isSpanishUi()
             var bgStatus by remember { mutableStateOf(ZeroBackgroundGuard.inspectActiveServices(esUi)) }
             val pinnedRoutes = remember {
@@ -802,90 +950,58 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Pro Quick Access Cards (DroidForge v5.0)
-        item {
+        // Pro Quick Access Cards (customizable in v5.1)
+        HomeSection.PRO_SHORTCUTS -> item(key = "sec_PRO_SHORTCUTS") {
+            val esUi = isSpanishUi()
+            val proTools = remember(customConfig.proToolRouteNames) {
+                val resolved = customConfig.proToolRouteNames.mapNotNull { name ->
+                    ToolRoute.entries.firstOrNull { it.name == name }
+                }
+                if (resolved.isNotEmpty()) resolved else HomeCustomizationManager.defaultProRoutes.mapNotNull { name ->
+                    ToolRoute.entries.firstOrNull { it.name == name }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = tr("Accesos rápidos Pro", "Pro Quick Access"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    ProQuickShortcutCard(
-                        title = tr("Doctor Errores", "Error Doctor"),
-                        subtitle = tr("APKs · Táctil · Crashes", "APKs · Touch · Crashes"),
-                        icon = Icons.Filled.MedicalServices,
-                        accent = CategoryAccents.Performance,
-                        onClick = { onOpenTool(ToolRoute.SYSTEM_DOCTOR) },
-                        modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr("Accesos rápidos Pro", "Pro Quick Access"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
                     )
-                    ProQuickShortcutCard(
-                        title = tr("Escáner APK", "APK Pre-Scan"),
-                        subtitle = tr("ABI · Firma · Trackers", "ABI · Cert · Trackers"),
-                        icon = Icons.Filled.Security,
-                        accent = CategoryAccents.Apk,
-                        onClick = { onOpenTool(ToolRoute.APK_PRE_SCANNER) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    TextButton(
+                        onClick = onOpenCustomizer,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(tr("Editar", "Edit"), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    ProQuickShortcutCard(
-                        title = tr("Privacidad", "Privacy Audit"),
-                        subtitle = tr("Cámara · Mic · GPS", "Cam · Mic · GPS"),
-                        icon = Icons.Filled.PrivacyTip,
-                        accent = CategoryAccents.Device,
-                        onClick = { onOpenTool(ToolRoute.PRIVACY_AUDITOR) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ProQuickShortcutCard(
-                        title = tr("Panel Web PC", "LAN Web Panel"),
-                        subtitle = tr("Wi-Fi + PIN · 0 BG", "Wi-Fi + PIN · 0 BG"),
-                        icon = Icons.Filled.Laptop,
-                        accent = CategoryAccents.Connectivity,
-                        onClick = { onOpenTool(ToolRoute.LOCAL_WEB_PANEL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    ProQuickShortcutCard(
-                        title = tr("Salud Total", "Health Score"),
-                        subtitle = tr("Auditoría 0–100", "0–100 system audit"),
-                        icon = Icons.Filled.HealthAndSafety,
-                        accent = CategoryAccents.Device,
-                        onClick = { onOpenTool(ToolRoute.HEALTH_SCORE) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ProQuickShortcutCard(
-                        title = tr("Ajustes Ocultos", "Hidden Settings"),
-                        subtitle = tr("48+ menús OEM", "48+ OEM menus"),
-                        icon = Icons.Filled.Shield,
-                        accent = CategoryAccents.QuickTweaks,
-                        onClick = { onOpenTool(ToolRoute.HIDDEN_SETTINGS) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    ProQuickShortcutCard(
-                        title = tr("Firewall sin VPN", "No-VPN Firewall"),
-                        subtitle = tr("Reglas por paquete", "Per-app rules"),
-                        icon = Icons.Filled.Shield,
-                        accent = CategoryAccents.Connectivity,
-                        onClick = { onOpenTool(ToolRoute.APP_FIREWALL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ProQuickShortcutCard(
-                        title = tr("Benchmark HW", "HW Benchmark"),
-                        subtitle = tr("UFS MB/s · Mic · Háptico", "UFS MB/s · Mic · Haptic"),
-                        icon = Icons.Filled.Speed,
-                        accent = CategoryAccents.Performance,
-                        onClick = { onOpenTool(ToolRoute.HARDWARE_BENCHMARK) },
-                        modifier = Modifier.weight(1f)
-                    )
+                proTools.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { route ->
+                            ProQuickShortcutCard(
+                                title = route.title(esUi),
+                                subtitle = route.subtitle(esUi),
+                                icon = route.icon,
+                                accent = route.category.accent,
+                                containerColor = cardBg,
+                                onClick = { onOpenTool(route) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
+            }
+        }
+    }
     }
 
     if (showSaveAnimDialog) {
@@ -962,12 +1078,13 @@ private fun ProQuickShortcutCard(
     icon: ImageVector,
     accent: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = containerColor,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
         modifier = modifier
     ) {

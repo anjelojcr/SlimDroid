@@ -326,6 +326,11 @@ enum class ToolRoute(
         "Monet hex accent, 7 palette styles, contrast & theme", "Acento Monet hex, 7 estilos, contraste y modo oscuro",
         ToolCategory.SYSTEM_UI, Icons.Filled.Palette
     ),
+    HOME_CUSTOMIZER(
+        "Customize Home & Theme", "Personalizar Inicio y Tema",
+        "Wallpaper, 8 color palettes, reorder blocks & pin apps on Home", "Fondo de galería, 8 paletas, orden de bloques y apps en Inicio",
+        ToolCategory.SYSTEM_UI, Icons.Filled.Palette
+    ),
     QS_TILES(
         "Quick Settings Tiles", "Mosaicos de ajustes rápidos",
         "Configure all 12 built-in Quick Settings tiles", "Configura los 12 mosaicos integrados de DroidForge",

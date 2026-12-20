@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
@@ -52,6 +53,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +65,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -87,7 +92,11 @@ import dev.anjelojcr.slimdroid.ui.components.UpdateDialog
 import dev.anjelojcr.slimdroid.tools.AppLockMode
 import dev.anjelojcr.slimdroid.tools.BatteryHistoryManager
 import dev.anjelojcr.slimdroid.tools.FavoritesManager
+import dev.anjelojcr.slimdroid.tools.HomeBgPreset
+import dev.anjelojcr.slimdroid.tools.HomeCustomizationManager
 import dev.anjelojcr.slimdroid.tools.SecurityLockManager
+import dev.anjelojcr.slimdroid.ui.screens.CustomBackgroundLayer
+import dev.anjelojcr.slimdroid.ui.screens.HomeCustomizerScreen
 import dev.anjelojcr.slimdroid.ui.screens.ActivityHistoryScreen
 import dev.anjelojcr.slimdroid.ui.screens.ActivityLauncherScreen
 import dev.anjelojcr.slimdroid.ui.screens.AlarmRevealerScreen
@@ -189,7 +198,8 @@ fun SlimDroidRoot(
     onThemeChanged: () -> Unit,
     onLanguageChanged: () -> Unit = {},
     shortcutToolRoute: String? = null,
-    shortcutSignal: Int = 0
+    shortcutSignal: Int = 0,
+    themeSignal: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -213,6 +223,18 @@ fun SlimDroidRoot(
     var lockMode by remember { mutableStateOf(SecurityLockManager.getMode(context)) }
     var sessionUnlocked by remember { mutableStateOf(lockMode == AppLockMode.OFF) }
     var pendingUnlockedRoute by remember { mutableStateOf<ToolRoute?>(null) }
+
+    val homeCustomConfig = remember(themeSignal) { HomeCustomizationManager.loadConfig(context) }
+    var appWideBgBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(themeSignal, homeCustomConfig.bgPreset, homeCustomConfig.applyBgAppWide) {
+        appWideBgBitmap = if (homeCustomConfig.applyBgAppWide && homeCustomConfig.bgPreset == HomeBgPreset.CUSTOM_IMAGE) {
+            withContext(Dispatchers.IO) {
+                HomeCustomizationManager.loadCustomBackgroundBitmap(context)?.asImageBitmap()
+            }
+        } else {
+            null
+        }
+    }
 
     val legacyUnlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
@@ -350,10 +372,23 @@ fun SlimDroidRoot(
         return
     }
 
+    val showAppWideBg = homeCustomConfig.applyBgAppWide && homeCustomConfig.bgPreset != HomeBgPreset.NONE
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (showAppWideBg) {
+            CustomBackgroundLayer(config = homeCustomConfig, customBitmap = appWideBgBitmap)
+        }
     Scaffold(
+        containerColor = if (showAppWideBg) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             val tool = activeTool
             TopAppBar(
+                colors = if (showAppWideBg) {
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                    )
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
                 navigationIcon = {
                     if (tool != null) {
                         IconButton(onClick = {
@@ -397,6 +432,14 @@ fun SlimDroidRoot(
                     }
                 },
                 actions = {
+                    if (tool == null && currentTab == MainTab.HOME) {
+                        IconButton(onClick = { navigateToTool(ToolRoute.HOME_CUSTOMIZER) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Palette,
+                                contentDescription = tr("Personalizar Inicio", "Customize Home")
+                            )
+                        }
+                    }
                     IconButton(onClick = { showGlobalSearch = true }) {
                         Icon(
                             imageVector = Icons.Filled.Search,
@@ -507,6 +550,7 @@ fun SlimDroidRoot(
                     ToolRoute.STATUS_BAR_ICONS -> StatusBarIconsScreen()
                     ToolRoute.SETTINGS_DATABASE -> SettingsDatabaseScreen()
                     ToolRoute.SYSTEM_COLORS -> SystemColorsScreen()
+                    ToolRoute.HOME_CUSTOMIZER -> HomeCustomizerScreen(onCustomizationChanged = onThemeChanged)
                     ToolRoute.QS_TILES -> QsTilesScreen()
                     ToolRoute.CARRIER_NAME -> CarrierNameScreen()
                     ToolRoute.ALARM_REVEALER -> AlarmRevealerScreen()
@@ -571,7 +615,8 @@ fun SlimDroidRoot(
                         updateResult = updateResult,
                         isCheckingUpdate = isCheckingUpdate,
                         backendStatus = backendStatus,
-                        onCheckUpdates = { triggerUpdateCheck(openDialog = true) }
+                        onCheckUpdates = { triggerUpdateCheck(openDialog = true) },
+                        onOpenHomeCustomizer = { navigateToTool(ToolRoute.HOME_CUSTOMIZER) }
                     )
                 }
             } else {
@@ -580,7 +625,9 @@ fun SlimDroidRoot(
                         onOpenRamAnalyzer = { navigateToTool(ToolRoute.RAM_ANALYZER) },
                         onOpenStorageAnalyzer = { navigateToTool(ToolRoute.STORAGE_ANALYZER) },
                         onOpenBatteryTab = { currentTab = MainTab.BATTERY },
-                        onOpenTool = { selected -> navigateToTool(selected) }
+                        onOpenTool = { selected -> navigateToTool(selected) },
+                        customizationSignal = themeSignal,
+                        onOpenCustomizer = { navigateToTool(ToolRoute.HOME_CUSTOMIZER) }
                     )
                     MainTab.MAINTENANCE -> MaintenanceScreen(
                         onOpenExclusions = {
@@ -617,6 +664,7 @@ fun SlimDroidRoot(
                 }
             }
         }
+    }
     }
 
     if (showSetupDialog) {
