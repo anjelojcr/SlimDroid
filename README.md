@@ -13,7 +13,7 @@ Completa **Caja de Herramientas del Sistema Android** (**78+ utilidades · 100% 
 
 ## Descarga e Instalación
 
-1. Descarga el APK firmado **`DroidForge-v5.0.0-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Descarga el APK firmado **`DroidForge-v5.0.1-release.apk`** desde [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Instálalo en Android 7.0+ (API 24+). *(Conserva el mismo `applicationId` y firma V3 que SlimDroid `v2.0.1`+, así que actualiza directo desde el botón OTA sin perder tus perfiles).*
 3. **Bilingüe (Español / Inglés):** Sigue automáticamente el idioma del teléfono o cambia al instante en **Ajustes → Idioma de la aplicación**.
 

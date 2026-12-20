@@ -13,7 +13,7 @@ Complete **Android System Toolbox** (**78+ tools · 100% On-Demand / Zero-Backgr
 
 ## Download & Install
 
-1. Download the signed **`DroidForge-v5.0.0-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
+1. Download the signed **`DroidForge-v5.0.1-release.apk`** from [GitHub Releases](https://github.com/anjelojcr/SlimDroid/releases/latest).
 2. Install on Android 7.0+ (API 24+). *(Keeps the same `applicationId` and V3 keystore as SlimDroid `v2.0.1`+, so in-app OTA updates seamlessly preserve all your settings).*
 3. **Bilingual (Español / English):** Follows Android's language automatically or switches instantly in **Settings → App Language**.
 

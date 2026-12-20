@@ -1,6 +1,8 @@
 package dev.anjelojcr.slimdroid.ui.screens
 
+import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,10 +16,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -50,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.anjelojcr.slimdroid.core.AppLocaleManager
 import dev.anjelojcr.slimdroid.core.tr
+import dev.anjelojcr.slimdroid.shell.CommandExecutor
 import dev.anjelojcr.slimdroid.tools.ActivityEntry
 import dev.anjelojcr.slimdroid.tools.ActivityLauncherManager
 import dev.anjelojcr.slimdroid.tools.ApkExtractorManager
@@ -427,16 +432,36 @@ fun AutoForceStopScreen(initialExclusionsTab: Boolean = false) {
     var targets by remember { mutableStateOf(AutoForceStopManager.getTargets(context)) }
     var exclusions by remember { mutableStateOf(AutoForceStopManager.getExclusions(context)) }
     var showExclusionsTab by remember(initialExclusionsTab) { mutableStateOf(initialExclusionsTab) }
+    var includeSystemApps by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) {
-            ApkExtractorManager.listInstalledApps(context).filter { !it.isSystemApp }
+    fun openAppInfo(pkg: String) {
+        val launched = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+        if (!launched) {
+            Toast.makeText(
+                context,
+                AppLocaleManager.tr(context, "No se pudo abrir Info de la app", "Unable to open App Info"),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
-    val filtered = remember(apps, query) {
-        apps.filter { query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true) }
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) {
+            ApkExtractorManager.listInstalledApps(context)
+        }
+    }
+
+    val filtered = remember(apps, query, includeSystemApps) {
+        apps.filter {
+            (includeSystemApps || !it.isSystemApp) &&
+                (query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true))
+        }
     }
 
     LazyColumn(
@@ -495,6 +520,7 @@ fun AutoForceStopScreen(initialExclusionsTab: Boolean = false) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         FilterChip(selected = !showExclusionsTab, onClick = { showExclusionsTab = false }, label = { Text(tr("Auto-Stop (${targets.size})", "Auto-Stop (${targets.size})"), maxLines = 1) })
                         FilterChip(selected = showExclusionsTab, onClick = { showExclusionsTab = true }, label = { Text(tr("Exclusiones (${exclusions.size})", "Exclusions (${exclusions.size})"), maxLines = 1) })
+                        FilterChip(selected = includeSystemApps, onClick = { includeSystemApps = !includeSystemApps }, label = { Text(tr("Apps del sistema", "System apps"), maxLines = 1) })
                     }
                 }
             }
@@ -505,7 +531,7 @@ fun AutoForceStopScreen(initialExclusionsTab: Boolean = false) {
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text(tr("Buscar apps de usuario…", "Search user apps…")) },
+                placeholder = { Text(tr("Buscar app (nombre o paquete)…", "Search app (name or package)…")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -524,17 +550,42 @@ fun AutoForceStopScreen(initialExclusionsTab: Boolean = false) {
                         Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    IconButton(onClick = { openAppInfo(app.packageName) }) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = tr("Info de la app", "App Info"),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     TextButton(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { DeveloperOptionsManager.forceStopApp(app.packageName) }
-                                Toast.makeText(
-                                    context,
-                                    if (ok) AppLocaleManager.tr(context, "Detenida ${app.label}", "Stopped ${app.label}")
-                                    else AppLocaleManager.tr(context, "Requiere Shizuku o Root", "Requires Shizuku/Root"),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                            if (app.packageName == context.packageName) {
+                                openAppInfo(app.packageName)
+                            } else {
+                                scope.launch {
+                                    val stopped = withContext(Dispatchers.IO) {
+                                        if (CommandExecutor.hasPrivilegedAccess(probeRoot = false)) {
+                                            DeveloperOptionsManager.forceStopApp(app.packageName)
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    if (stopped) {
+                                        Toast.makeText(
+                                            context,
+                                            AppLocaleManager.tr(context, "Detenida ${app.label}", "Stopped ${app.label}"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            AppLocaleManager.tr(context, "Abriendo Info de la app para Forzar detención", "Opening App Info to Force-Stop"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        openAppInfo(app.packageName)
+                                    }
+                                }
                             }
                         }
                     ) { Text(tr("Parar", "Stop"), maxLines = 1, softWrap = false) }
